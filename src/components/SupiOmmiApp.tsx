@@ -1,0 +1,558 @@
+'use client';
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Clock,
+  Heart,
+  Lock,
+  MessageCircleHeart,
+  ScrollText,
+  Sparkles,
+} from 'lucide-react';
+import { getSupabaseBrowserClient } from '@/lib/supabase-client';
+import type { Memory, Message, Petition, RoomData, Sender } from '@/types';
+import { ChatBoxes } from './ChatBoxes';
+import { FloatingHearts, type BurstHeart } from './FloatingHearts';
+import { MemoriesSection } from './MemoriesSection';
+import { PrivateGate } from './PrivateGate';
+import { VacationPetitions } from './VacationPetitions';
+
+interface SupiOmmiAppProps {
+  initialAuthenticated: boolean;
+  demoHintAvailable: boolean;
+  initialData: RoomData | null;
+}
+
+interface ToastState {
+  id: number;
+  kind: 'success' | 'error';
+  text: string;
+}
+
+const BURST_EMOJIS = ['💗', '💖', '🥹', '🌷', '✨', '💌', '❤️'];
+
+export function SupiOmmiApp({
+  initialAuthenticated,
+  demoHintAvailable,
+  initialData,
+}: SupiOmmiAppProps) {
+  const [authenticated, setAuthenticated] = useState(initialAuthenticated);
+  const [loading, setLoading] = useState(initialAuthenticated && !initialData);
+  const [messages, setMessages] = useState<Message[]>(initialData?.messages ?? []);
+  const [petitions, setPetitions] = useState<Petition[]>(initialData?.petitions ?? []);
+  const [memories, setMemories] = useState<Memory[]>(initialData?.memories ?? []);
+  const [loveCount, setLoveCount] = useState(initialData?.loveCount ?? 0);
+  const [storageMode, setStorageMode] = useState<'supabase' | 'sqlite'>(
+    initialData?.storageMode ?? 'sqlite'
+  );
+  const [roomId, setRoomId] = useState(initialData?.roomId ?? 'supi-ommi-main');
+
+  const [clockText, setClockText] = useState('');
+  const [dateText, setDateText] = useState('');
+  const [bursts, setBursts] = useState<BurstHeart[]>([]);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const [sendingLove, setSendingLove] = useState(false);
+
+  const burstIdRef = useRef(1);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const notify = useCallback((kind: 'success' | 'error', text: string) => {
+    const id = Date.now();
+    setToast({ id, kind, text });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToast((prev) => (prev?.id === id ? null : prev));
+    }, 3600);
+  }, []);
+
+  const triggerHeartBurst = useCallback(() => {
+    const batch: BurstHeart[] = Array.from({ length: 14 }, (_, idx) => {
+      const id = burstIdRef.current++;
+      return {
+        id,
+        emoji: BURST_EMOJIS[idx % BURST_EMOJIS.length],
+        leftPercent: 10 + Math.random() * 80,
+        driftX: Math.round((Math.random() - 0.5) * 60),
+        driftXEnd: Math.round((Math.random() - 0.5) * 120),
+        sizePx: 20 + Math.round(Math.random() * 14),
+      };
+    });
+
+    setBursts((prev) => [...prev, ...batch]);
+    setTimeout(() => {
+      const ids = new Set(batch.map((b) => b.id));
+      setBursts((prev) => prev.filter((b) => !ids.has(b.id)));
+    }, 2400);
+  }, []);
+
+  const fetchRoomData = useCallback(async () => {
+    try {
+      const res = await fetch('/api/room', { cache: 'no-store' });
+      if (res.status === 401) {
+        setAuthenticated(false);
+        return;
+      }
+      if (!res.ok) throw new Error('Failed to load room');
+      const data = (await res.json()) as RoomData;
+      setMessages(data.messages);
+      setPetitions(data.petitions);
+      setMemories(data.memories);
+      setLoveCount(data.loveCount);
+      setStorageMode(data.storageMode);
+      setRoomId(data.roomId);
+    } catch (err) {
+      console.error(err);
+      notify('error', 'Could not refresh our room data.');
+    } finally {
+      setLoading(false);
+    }
+  }, [notify]);
+
+  // Live digital clock & date display
+  useEffect(() => {
+    const updateClock = () => {
+      const now = new Date();
+      setClockText(
+        now.toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        })
+      );
+      setDateText(
+        now.toLocaleDateString([], {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        })
+      );
+    };
+    updateClock();
+    const timer = setInterval(updateClock, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Load initial data when unlocked
+  useEffect(() => {
+    if (authenticated) {
+      if (!initialData) {
+        setLoading(true);
+      }
+      void fetchRoomData();
+    }
+  }, [authenticated, initialData, fetchRoomData]);
+
+  // Real-time sync: Supabase Realtime when configured + SSE fallback for local/same-server devices
+  useEffect(() => {
+    if (!authenticated) return;
+
+    const eventSource = new EventSource('/api/events');
+    eventSource.addEventListener('room', (evt) => {
+      try {
+        const parsed = JSON.parse((evt as MessageEvent).data) as {
+          type?: string;
+        };
+        if (parsed.type === 'love_burst') {
+          triggerHeartBurst();
+        }
+        void fetchRoomData();
+      } catch {
+        void fetchRoomData();
+      }
+    });
+
+    const supabase = getSupabaseBrowserClient();
+    let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
+
+    if (supabase && storageMode === 'supabase') {
+      channel = supabase
+        .channel(`room-${roomId}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'messages', filter: `room_id=eq.${roomId}` },
+          () => void fetchRoomData()
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'petitions', filter: `room_id=eq.${roomId}` },
+          () => void fetchRoomData()
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'memories', filter: `room_id=eq.${roomId}` },
+          () => void fetchRoomData()
+        )
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'love_pings', filter: `room_id=eq.${roomId}` },
+          () => {
+            triggerHeartBurst();
+            void fetchRoomData();
+          }
+        )
+        .subscribe();
+    }
+
+    return () => {
+      eventSource.close();
+      if (supabase && channel) {
+        void supabase.removeChannel(channel);
+      }
+    };
+  }, [authenticated, storageMode, roomId, fetchRoomData, triggerHeartBurst]);
+
+  const handleSendMessage = async (
+    sender: Sender,
+    content: string,
+    mood: string
+  ): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sender, content, mood }),
+      });
+      const data = (await res.json()) as { message?: Message; error?: string };
+      if (!res.ok || !data.message) {
+        notify('error', data.error ?? 'Failed to send message.');
+        return false;
+      }
+      setMessages((prev) =>
+        prev.some((m) => m.id === data.message!.id)
+          ? prev
+          : [...prev, data.message!]
+      );
+      notify(
+        'success',
+        sender === 'ommi' ? 'Message sent from Ommi 💙' : 'Message sent from Supi 🌸'
+      );
+      return true;
+    } catch {
+      notify('error', 'Network error while sending message.');
+      return false;
+    }
+  };
+
+  const handleDeleteMessage = async (id: string) => {
+    try {
+      const res = await fetch(`/api/messages?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        notify('error', 'Could not delete message.');
+        return;
+      }
+      setMessages((prev) => prev.filter((m) => m.id !== id));
+      notify('success', 'Message removed.');
+    } catch {
+      notify('error', 'Network error while deleting message.');
+    }
+  };
+
+  const handleAddPetition = async (
+    content: string,
+    emoji: string
+  ): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/petitions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content, emoji, createdBy: 'supi' }),
+      });
+      const data = (await res.json()) as { petition?: Petition; error?: string };
+      if (!res.ok || !data.petition) {
+        notify('error', data.error ?? 'Could not add petition.');
+        return false;
+      }
+      setPetitions((prev) =>
+        prev.some((p) => p.id === data.petition!.id)
+          ? prev
+          : [...prev, data.petition!]
+      );
+      notify('success', 'Vacation petition added to our list! 🌴💌');
+      return true;
+    } catch {
+      notify('error', 'Network error while adding petition.');
+      return false;
+    }
+  };
+
+  const handleUpdatePetition = async (
+    id: string,
+    content: string,
+    emoji: string
+  ): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/petitions', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, content, emoji }),
+      });
+      const data = (await res.json()) as { petition?: Petition; error?: string };
+      if (!res.ok || !data.petition) {
+        notify('error', data.error ?? 'Could not update petition.');
+        return false;
+      }
+      setPetitions((prev) =>
+        prev.map((p) => (p.id === id ? data.petition! : p))
+      );
+      notify('success', 'Petition updated! ✨');
+      return true;
+    } catch {
+      notify('error', 'Network error while updating petition.');
+      return false;
+    }
+  };
+
+  const handleDeletePetition = async (id: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`/api/petitions?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        notify('error', 'Could not delete petition.');
+        return false;
+      }
+      setPetitions((prev) => prev.filter((p) => p.id !== id));
+      notify('success', 'Petition removed from list.');
+      return true;
+    } catch {
+      notify('error', 'Network error while deleting petition.');
+      return false;
+    }
+  };
+
+  const handleAddMemory = async (input: {
+    title: string;
+    note: string;
+    memoryDate: string;
+    emoji: string;
+  }): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/memories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      });
+      const data = (await res.json()) as { memory?: Memory; error?: string };
+      if (!res.ok || !data.memory) {
+        notify('error', data.error ?? 'Could not save memory.');
+        return false;
+      }
+      setMemories((prev) =>
+        prev.some((m) => m.id === data.memory!.id)
+          ? prev
+          : [data.memory!, ...prev]
+      );
+      notify('success', 'Saved to Our Little Memories! 🌷');
+      return true;
+    } catch {
+      notify('error', 'Network error while saving memory.');
+      return false;
+    }
+  };
+
+  const handleDeleteMemory = async (id: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`/api/memories?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        notify('error', 'Could not delete memory.');
+        return false;
+      }
+      setMemories((prev) => prev.filter((m) => m.id !== id));
+      notify('success', 'Memory removed.');
+      return true;
+    } catch {
+      notify('error', 'Network error while deleting memory.');
+      return false;
+    }
+  };
+
+  const handleSendLove = async () => {
+    if (sendingLove) return;
+    triggerHeartBurst();
+    setSendingLove(true);
+    try {
+      const res = await fetch('/api/love', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sender: 'us' }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { loveCount: number };
+        setLoveCount(data.loveCount);
+        notify('success', 'A little love shower sent across our world! 💗');
+      }
+    } catch {
+      // Heart animation already played smoothly
+    } finally {
+      setSendingLove(false);
+    }
+  };
+
+  const handleLockRoom = async () => {
+    await fetch('/api/auth', { method: 'DELETE' });
+    setAuthenticated(false);
+  };
+
+  if (!authenticated) {
+    return (
+      <>
+        <FloatingHearts bursts={bursts} />
+        <PrivateGate
+          demoHintAvailable={demoHintAvailable}
+          onUnlocked={() => setAuthenticated(true)}
+        />
+      </>
+    );
+  }
+
+  return (
+    <div className="relative min-h-screen">
+      <FloatingHearts bursts={bursts} />
+
+      {/* Toast notification */}
+      {toast && (
+        <div
+          role="status"
+          className={`animate-fade-in fixed right-4 bottom-5 z-50 rounded-2xl px-4 py-3 text-xs font-semibold shadow-xl backdrop-blur-md sm:right-6 sm:text-sm ${
+            toast.kind === 'success'
+              ? 'border border-pink-200 bg-white/95 text-[#4a2239]'
+              : 'border border-rose-300 bg-rose-50/95 text-rose-700'
+          }`}
+        >
+          {toast.text}
+        </div>
+      )}
+
+      {/* Top Navigation & Live Clock Bar */}
+      <nav className="relative z-10 mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 pt-5 sm:px-6 lg:px-8">
+        <div className="glass-card flex items-center gap-3 rounded-2xl px-4 py-2 text-xs font-medium text-[#5c3c55]">
+          <Clock className="h-4 w-4 text-pink-500" />
+          <span className="font-semibold tabular-nums" data-testid="live-clock">
+            {clockText || '--:--:--'}
+          </span>
+          <span className="hidden text-pink-300 sm:inline">•</span>
+          <span className="hidden sm:inline">{dateText}</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="#chat-section"
+            className="rounded-2xl bg-white/75 px-3.5 py-2 text-xs font-semibold text-[#5c3c55] shadow-sm transition hover:bg-white"
+          >
+            <MessageCircleHeart className="mr-1 inline h-3.5 w-3.5 text-pink-500" />
+            Chat
+          </a>
+          <a
+            href="#petitions-section"
+            className="rounded-2xl bg-white/75 px-3.5 py-2 text-xs font-semibold text-[#5c3c55] shadow-sm transition hover:bg-white"
+          >
+            <ScrollText className="mr-1 inline h-3.5 w-3.5 text-purple-500" />
+            Petitions ({petitions.length})
+          </a>
+          <button
+            type="button"
+            onClick={handleSendLove}
+            disabled={sendingLove}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-pink-200 transition hover:scale-105 active:scale-95"
+          >
+            <Heart className="h-3.5 w-3.5 fill-white" />
+            Send a little love 💗
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleLockRoom()}
+            title="Lock private room"
+            aria-label="Lock room"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-2xl border border-pink-200/80 bg-white/80 px-3 py-2 text-xs font-semibold text-[#6f5067] transition hover:bg-pink-50"
+          >
+            <Lock className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Lock</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* Main Content */}
+      <main className="relative z-10 mx-auto max-w-7xl space-y-16 px-4 pt-8 pb-16 sm:px-6 lg:px-8">
+        {/* Hero Welcome Banner */}
+        <header className="glass-card animate-fade-in relative overflow-hidden rounded-[32px] px-6 py-10 text-center sm:px-10 sm:py-12">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-pink-100 via-rose-100 to-purple-100 px-4 py-1.5 text-xs font-bold tracking-wider text-pink-700 uppercase">
+            <Sparkles className="h-3.5 w-3.5" />
+            Our Private Sanctuary
+          </div>
+
+          <h1 className="font-display text-5xl font-bold tracking-tight text-[#3b2338] sm:text-6xl">
+            SUPI-OMMI 💗
+          </h1>
+          <p className="mt-2 text-base font-semibold text-pink-600 sm:text-lg">
+            A little world made just for us.
+          </p>
+          <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-[#6f5067] sm:text-base">
+            Two hearts, two perspectives, endless memories. Welcome to our little
+            world! 💕
+          </p>
+
+          {/* Dynamic Counter Pills */}
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <div className="rounded-2xl bg-sky-50/90 px-4 py-2 text-xs font-semibold text-sky-800 ring-1 ring-sky-200/70">
+              💌 {messages.length} Shared Messages
+            </div>
+            <div className="rounded-2xl bg-pink-50/90 px-4 py-2 text-xs font-semibold text-pink-800 ring-1 ring-pink-200/70">
+              🌴 {petitions.length} Vacation Petitions
+            </div>
+            <div className="rounded-2xl bg-purple-50/90 px-4 py-2 text-xs font-semibold text-purple-800 ring-1 ring-purple-200/70">
+              💗 {loveCount} Little Loves Sent
+            </div>
+          </div>
+        </header>
+
+        {loading ? (
+          <div className="glass-card rounded-3xl py-20 text-center text-sm font-medium text-pink-700">
+            Loading our little world... ✨💗
+          </div>
+        ) : (
+          <>
+            {/* Three Side-by-Side Chat Boxes */}
+            <ChatBoxes
+              messages={messages}
+              onSendMessage={handleSendMessage}
+              onDeleteMessage={handleDeleteMessage}
+            />
+
+            {/* Vacation Petition Section */}
+            <VacationPetitions
+              petitions={petitions}
+              onAddPetition={handleAddPetition}
+              onUpdatePetition={handleUpdatePetition}
+              onDeletePetition={handleDeletePetition}
+              onNotify={notify}
+            />
+
+            {/* Extra Touch: Our Little Memories */}
+            <MemoriesSection
+              memories={memories}
+              onAddMemory={handleAddMemory}
+              onDeleteMemory={handleDeleteMemory}
+            />
+          </>
+        )}
+      </main>
+
+      {/* Romantic Footer */}
+      <footer className="relative z-10 border-t border-pink-200/60 bg-white/45 py-8 text-center backdrop-blur-sm">
+        <p className="text-sm font-medium text-[#5c3c55]">
+          Made with love, for SUPI &amp; OMMI. Forever our little world. 💗
+        </p>
+        <p className="mt-1 text-xs text-[#8a6880]">
+          {storageMode === 'supabase'
+            ? 'Connected to Supabase Realtime ✨'
+            : 'Running with persistent local room storage ✨'}
+        </p>
+      </footer>
+    </div>
+  );
+}
