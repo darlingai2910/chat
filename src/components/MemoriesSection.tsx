@@ -137,42 +137,51 @@ export function MemoriesSection({
         </form>
       )}
 
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-        {memories.map((mem) => (
-          <article
-            key={mem.id}
-            className="glass-card group animate-fade-in flex flex-col justify-between rounded-3xl p-5 transition hover:-translate-y-1"
-          >
-            <div>
-              <div className="flex items-start justify-between gap-2">
-                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-100 to-purple-100 text-lg">
-                  {mem.emoji}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <span className="rounded-full bg-pink-50 px-2.5 py-0.5 text-[11px] font-semibold text-pink-700">
-                    {mem.memory_date}
+      {memories.length === 0 ? (
+        <div className="glass-card rounded-3xl py-10 text-center text-sm text-[#6f5067]">
+          <p className="text-2xl">🤍</p>
+          <p className="mt-2 font-medium">
+            No memories saved yet. Add your first sweet moment whenever you are ready!
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+          {memories.map((mem) => (
+            <article
+              key={mem.id}
+              className="glass-card group animate-fade-in flex flex-col justify-between rounded-3xl p-5 transition hover:-translate-y-1"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-100 to-purple-100 text-lg">
+                    {mem.emoji}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => void handleDelete(mem.id)}
-                    disabled={deletingId === mem.id}
-                    aria-label={`Delete memory ${mem.title}`}
-                    className="cursor-pointer rounded-lg p-1 text-pink-300 opacity-0 transition group-hover:opacity-100 hover:bg-rose-50 hover:text-rose-500 focus:opacity-100"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded-full bg-pink-50 px-2.5 py-0.5 text-[11px] font-semibold text-pink-700">
+                      {mem.memory_date}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(mem.id)}
+                      disabled={deletingId === mem.id}
+                      aria-label={`Delete memory ${mem.title}`}
+                      className="cursor-pointer rounded-lg p-1 text-pink-300 opacity-0 transition group-hover:opacity-100 hover:bg-rose-50 hover:text-rose-500 focus:opacity-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
+                <h3 className="mt-3 text-base font-bold text-[#3b2338]">
+                  {mem.title}
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-[#6f5067]">
+                  {mem.note}
+                </p>
               </div>
-              <h3 className="mt-3 text-base font-bold text-[#3b2338]">
-                {mem.title}
-              </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#6f5067]">
-                {mem.note}
-              </p>
-            </div>
-          </article>
-        ))}
-      </div>
+            </article>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 # SUPI-OMMI 💗
 
-A private, romantic couple website built with **Next.js (App Router)**, **Tailwind CSS**, **Supabase Realtime** (with built-in persistent local SQLite + SSE fallback), and **jsPDF**.
+A private, romantic couple website built with **Next.js (App Router)**, **Tailwind CSS**, **Supabase Realtime** (with built-in persistent local SQLite + SSE fallback), and **jsPDF**, framed with delicate white lily flowers.
 
 > *"A little world made just for us."*
 
@@ -11,11 +11,11 @@ A private, romantic couple website built with **Next.js (App Router)**, **Tailwi
   - **OMMI'S CORNER 💙** — Ommi's compose box & sent message bubbles.
   - **OUR LITTLE CONVERSATION 💗** — Shared chronological timeline (Ommi on the left, Supi on the right) that updates automatically in real time.
   - **SUPI'S CORNER 🌸** — Supi's compose box & sent message bubbles.
-- **OUR VACATION PETITIONS 🌴💌**:
-  - Add, edit, and delete numbered vacation wishes with cute emojis inside a document-style agreement card.
+- **OUR RELATIONSHIP PETITIONS 🌷💌**:
+  - Add, edit, and delete numbered relationship wishes with cute emojis inside a document-style agreement card.
   - Live petition counter and persistent storage.
 - **GENERATE OUR PETITION PDF 💌**:
-  - Generates and downloads a formatted **A4 PDF** titled **PETITION — SUPI-OMMI VACATION PETITION** with generation date, total count, numbered list across automatic pages, side-by-side **OMMI'S SIGNATURE** & **SUPI'S SIGNATURE** boxes kept together at the end, and *"Agreed with love, sealed with memories. 💗"*.
+  - Generates and downloads a formatted **A4 PDF** titled **PETITION — SUPI-OMMI RELATIONSHIP PETITION** with generation date, total count, numbered list across automatic pages, side-by-side **OMMI'S SIGNATURE** & **SUPI'S SIGNATURE** boxes kept together at the end, and *"Agreed with love, sealed with memories. 💗"*.
 - **Extra Romantic Touches**:
   - Live digital clock & date display, ambient floating hearts, **"Send a little love 💗"** heart-burst animation & counter, and **Our Little Memories 🌷**.
 

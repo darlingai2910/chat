@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     const content = typeof body.content === 'string' ? body.content.trim() : '';
     if (!content) {
       return NextResponse.json(
-        { error: 'Please write a vacation wish first! 🌴' },
+        { error: 'Please write a relationship wish first! 💌' },
         { status: 400 }
       );
     }

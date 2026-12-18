@@ -64,7 +64,7 @@ export function PrivateGate({
           A little world made just for us.
         </p>
         <p className="mt-3 text-sm leading-relaxed text-[#6f5067]">
-          Enter our secret room passcode to read our messages, add vacation
+          Enter our secret room passcode to read our messages, add relationship
           petitions, and keep our memories safe. 🧸💌
         </p>
 

@@ -16,7 +16,7 @@ create table if not exists public.messages (
 create index if not exists messages_room_created_idx
   on public.messages (room_id, created_at asc);
 
--- 2. Vacation Petitions
+-- 2. Relationship Petitions
 create table if not exists public.petitions (
   id uuid primary key default gen_random_uuid(),
   room_id text not null default 'supi-ommi-main',

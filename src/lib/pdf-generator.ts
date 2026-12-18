@@ -149,9 +149,9 @@ function drawRichLine(
   }
 }
 
-export function generateVacationPetitionPdf(petitions: Petition[]): void {
+export function generateRelationshipPetitionPdf(petitions: Petition[]): void {
   if (!petitions.length) {
-    throw new Error('Add at least one vacation petition before generating the PDF.');
+    throw new Error('Add at least one relationship petition before generating the PDF.');
   }
 
   const doc = new jsPDF({
@@ -184,7 +184,7 @@ export function generateVacationPetitionPdf(petitions: Petition[]): void {
       doc.setFont('times', 'italic');
       doc.setFontSize(9);
       doc.setTextColor(145, 115, 130);
-      doc.text('SUPI-OMMI VACATION PETITION (Continued)', pageWidth / 2, 19, {
+      doc.text('SUPI-OMMI RELATIONSHIP PETITION (Continued)', pageWidth / 2, 19, {
         align: 'center',
       });
     }
@@ -204,7 +204,7 @@ export function generateVacationPetitionPdf(petitions: Petition[]): void {
   doc.setFont('times', 'bold');
   doc.setFontSize(13.5);
   doc.setTextColor(186, 56, 118);
-  doc.text('SUPI-OMMI VACATION PETITION', pageWidth / 2, cursorY, {
+  doc.text('SUPI-OMMI RELATIONSHIP PETITION', pageWidth / 2, cursorY, {
     align: 'center',
   });
 
@@ -367,7 +367,7 @@ export function generateVacationPetitionPdf(petitions: Petition[]): void {
     doc.setFontSize(8.5);
     doc.setTextColor(150, 128, 140);
     doc.text(
-      `SUPI-OMMI Official Vacation Petition  •  Page ${p} of ${totalPages}`,
+      `SUPI-OMMI Official Relationship Petition  •  Page ${p} of ${totalPages}`,
       pageWidth / 2,
       pageHeight - 13.5,
       { align: 'center' }
@@ -375,5 +375,5 @@ export function generateVacationPetitionPdf(petitions: Petition[]): void {
   }
 
   const fileDate = new Date().toISOString().slice(0, 10);
-  doc.save(`SUPI-OMMI-Vacation-Petition-${fileDate}.pdf`);
+  doc.save(`SUPI-OMMI-Relationship-Petition-${fileDate}.pdf`);
 }

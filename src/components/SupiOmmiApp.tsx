@@ -270,7 +270,7 @@ export function SupiOmmiApp({
           ? prev
           : [...prev, data.petition!]
       );
-      notify('success', 'Vacation petition added to our list! 🌴💌');
+      notify('success', 'Relationship petition added to our list! 💌🌷');
       return true;
     } catch {
       notify('error', 'Network error while adding petition.');
@@ -502,7 +502,7 @@ export function SupiOmmiApp({
               💌 {messages.length} Shared Messages
             </div>
             <div className="rounded-2xl bg-pink-50/90 px-4 py-2 text-xs font-semibold text-pink-800 ring-1 ring-pink-200/70">
-              🌴 {petitions.length} Vacation Petitions
+              🌷 {petitions.length} Relationship Petitions
             </div>
             <div className="rounded-2xl bg-purple-50/90 px-4 py-2 text-xs font-semibold text-purple-800 ring-1 ring-purple-200/70">
               💗 {loveCount} Little Loves Sent
@@ -523,7 +523,7 @@ export function SupiOmmiApp({
               onDeleteMessage={handleDeleteMessage}
             />
 
-            {/* Vacation Petition Section */}
+            {/* Relationship Petition Section */}
             <VacationPetitions
               petitions={petitions}
               onAddPetition={handleAddPetition}
@@ -546,11 +546,6 @@ export function SupiOmmiApp({
       <footer className="relative z-10 border-t border-pink-200/60 bg-white/45 py-8 text-center backdrop-blur-sm">
         <p className="text-sm font-medium text-[#5c3c55]">
           Made with love, for SUPI &amp; OMMI. Forever our little world. 💗
-        </p>
-        <p className="mt-1 text-xs text-[#8a6880]">
-          {storageMode === 'supabase'
-            ? 'Connected to Supabase Realtime ✨'
-            : 'Running with persistent local room storage ✨'}
         </p>
       </footer>
     </div>

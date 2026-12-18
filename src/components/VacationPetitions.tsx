@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { generateVacationPetitionPdf } from '@/lib/pdf-generator';
+import { generateRelationshipPetitionPdf } from '@/lib/pdf-generator';
 import type { Petition } from '@/types';
 
 interface VacationPetitionsProps {
@@ -83,13 +83,13 @@ export function VacationPetitions({
     if (petitions.length === 0) {
       onNotify(
         'error',
-        'Please add at least one vacation petition before generating the PDF! 💌'
+        'Please add at least one relationship petition before generating the PDF! 💌'
       );
       return;
     }
     setGeneratingPdf(true);
     try {
-      generateVacationPetitionPdf(petitions);
+      generateRelationshipPetitionPdf(petitions);
       onNotify('success', 'Official SUPI-OMMI Petition PDF downloaded! 📄💌');
     } catch (err) {
       console.error('PDF generation failed:', err);
@@ -110,13 +110,13 @@ export function VacationPetitions({
       <div className="mb-8 text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3.5 py-1 text-xs font-semibold text-purple-700 shadow-sm">
           <ScrollText className="h-3.5 w-3.5 text-pink-500" />
-          DREAM VACATION AGREEMENT
+          OUR RELATIONSHIP AGREEMENT
         </span>
         <h2 className="font-display mt-2 text-3xl font-bold text-[#3b2338] sm:text-4xl">
-          OUR VACATION PETITIONS 🌴💌
+          OUR RELATIONSHIP PETITIONS 🌷💌
         </h2>
         <p className="mt-2 text-sm text-[#6f5067] sm:text-base">
-          Every little wish deserves a place on our vacation list!
+          Every little wish deserves a place on our relationship list!
         </p>
       </div>
 
@@ -129,14 +129,14 @@ export function VacationPetitions({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="flex-1">
               <label htmlFor="new-petition-input" className="sr-only">
-                Enter a vacation petition or wish
+                Enter a relationship petition or wish
               </label>
               <input
                 id="new-petition-input"
                 type="text"
                 value={newContent}
                 onChange={(e) => setNewContent(e.target.value)}
-                placeholder="Write a vacation wish (e.g. We must watch the sunset together.)"
+                placeholder="Write a relationship wish (e.g. We must always hug before saying goodnight.)"
                 maxLength={500}
                 className="w-full rounded-2xl border border-pink-200/80 bg-white/90 px-4 py-3 text-sm text-[#3b2338] placeholder:text-pink-300 focus:border-pink-400 focus:ring-4 focus:ring-pink-100 focus:outline-none"
               />
@@ -181,7 +181,7 @@ export function VacationPetitions({
               Official Agreement
             </p>
             <h3 className="font-display mt-1 text-2xl font-bold tracking-wide text-[#3b2338] sm:text-3xl">
-              SUPI-OMMI VACATION PETITION
+              SUPI-OMMI RELATIONSHIP PETITION
             </h3>
             <div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-xs font-medium text-[#7b5772]">
               <span className="rounded-full bg-pink-50 px-3 py-1 ring-1 ring-pink-200/60">
@@ -200,9 +200,9 @@ export function VacationPetitions({
           <div className="my-6">
             {petitions.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-pink-200 bg-white/60 py-12 text-center">
-                <p className="text-2xl">🌴</p>
+                <p className="text-2xl">💌</p>
                 <p className="mt-2 text-sm font-medium text-[#6f5067]">
-                  Our vacation petition list is waiting for your first wish!
+                  Our relationship petition list is clean and waiting for your first wish!
                 </p>
               </div>
             ) : (
