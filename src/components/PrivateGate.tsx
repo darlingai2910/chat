@@ -10,6 +10,7 @@ interface PrivateGateProps {
 
 export function PrivateGate({ onUnlocked }: PrivateGateProps) {
   const [passcode, setPasscode] = useState('');
+  const [showPasscode, setShowPasscode] = useState(false);
   const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,15 +74,61 @@ export function PrivateGate({ onUnlocked }: PrivateGateProps) {
             >
               Secret Passcode
             </label>
-            <input
-              id="room-passcode"
-              type="password"
-              value={passcode}
-              onChange={(e) => setPasscode(e.target.value)}
-              placeholder="Enter our secret word..."
-              autoFocus
-              className="w-full rounded-2xl border border-pink-200/80 bg-white/85 px-4 py-3 text-sm text-[#3b2338] placeholder:text-pink-300 focus:border-pink-400 focus:ring-4 focus:ring-pink-200/50 focus:outline-none"
-            />
+            <div className="relative">
+              <input
+                id="room-passcode"
+                type={showPasscode ? 'text' : 'password'}
+                value={passcode}
+                onChange={(e) => setPasscode(e.target.value)}
+                placeholder="Enter our secret word..."
+                autoComplete="current-password"
+                autoFocus
+                className="w-full rounded-2xl border border-pink-200/80 bg-white/85 py-3 pr-12 pl-4 text-sm text-[#3b2338] placeholder:text-pink-300 focus:border-pink-400 focus:ring-4 focus:ring-pink-200/50 focus:outline-none"
+              />
+              <button
+                type="button"
+                id="togglePassword"
+                onClick={() => setShowPasscode((prev) => !prev)}
+                aria-label={showPasscode ? 'Hide passcode' : 'Show passcode'}
+                aria-pressed={showPasscode}
+                className="absolute inset-y-0 right-2 my-auto flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-pink-500 transition hover:bg-pink-50 hover:text-pink-700 focus:ring-2 focus:ring-pink-300 focus:outline-none"
+              >
+                {showPasscode ? (
+                  <svg
+                    id="iconEyeOff"
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-5.94" />
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a21.85 21.85 0 0 1-2.16 3.19" />
+                    <line x1="1" y1="1" x2="23" y2="23" />
+                  </svg>
+                ) : (
+                  <svg
+                    id="iconEye"
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                )}
+              </button>
+            </div>
           </div>
 
           <label className="flex cursor-pointer items-center gap-2.5 text-xs text-[#6f5067]">
