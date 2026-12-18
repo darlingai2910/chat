@@ -36,6 +36,7 @@ export interface RoomData {
   memories: Memory[];
   loveCount: number;
   storageMode: 'supabase' | 'sqlite';
+  realtimeMode: 'supabase' | 'sse' | 'poll';
   roomId: string;
 }
 

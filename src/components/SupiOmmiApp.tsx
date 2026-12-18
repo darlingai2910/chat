@@ -31,6 +31,20 @@ interface ToastState {
 
 const BURST_EMOJIS = ['💗', '💖', '🥹', '🌷', '✨', '💌', '❤️'];
 
+async function fetchWithTimeout(
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+  timeoutMs = 10000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function SupiOmmiApp({
   initialAuthenticated,
   demoHintAvailable,
@@ -45,6 +59,9 @@ export function SupiOmmiApp({
   const [storageMode, setStorageMode] = useState<'supabase' | 'sqlite'>(
     initialData?.storageMode ?? 'sqlite'
   );
+  const [realtimeMode, setRealtimeMode] = useState<'supabase' | 'sse' | 'poll'>(
+    initialData?.realtimeMode ?? 'poll'
+  );
   const [roomId, setRoomId] = useState(initialData?.roomId ?? 'supi-ommi-main');
 
   const [clockText, setClockText] = useState('');
@@ -55,6 +72,7 @@ export function SupiOmmiApp({
 
   const burstIdRef = useRef(1);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const notify = useCallback((kind: 'success' | 'error', text: string) => {
     const id = Date.now();
@@ -87,18 +105,29 @@ export function SupiOmmiApp({
 
   const fetchRoomData = useCallback(async () => {
     try {
-      const res = await fetch('/api/room', { cache: 'no-store' });
+      const res = await fetchWithTimeout('/api/room', { cache: 'no-store' }, 10000);
       if (res.status === 401) {
         setAuthenticated(false);
         return;
       }
       if (!res.ok) throw new Error('Failed to load room');
       const data = (await res.json()) as RoomData;
-      setMessages(data.messages);
+      setMessages((prev) => {
+        const pending = prev.filter((m) => m.id.startsWith('temp-'));
+        if (pending.length === 0) return data.messages;
+        const serverKeys = new Set(
+          data.messages.map((m) => `${m.sender}:${m.content}`)
+        );
+        const stillPending = pending.filter(
+          (p) => !serverKeys.has(`${p.sender}:${p.content}`)
+        );
+        return [...data.messages, ...stillPending];
+      });
       setPetitions(data.petitions);
       setMemories(data.memories);
       setLoveCount(data.loveCount);
       setStorageMode(data.storageMode);
+      setRealtimeMode(data.realtimeMode);
       setRoomId(data.roomId);
     } catch (err) {
       console.error(err);
@@ -107,6 +136,13 @@ export function SupiOmmiApp({
       setLoading(false);
     }
   }, [notify]);
+
+  const scheduleRoomRefresh = useCallback(() => {
+    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = setTimeout(() => {
+      void fetchRoomData();
+    }, 150);
+  }, [fetchRoomData]);
 
   // Live digital clock & date display
   useEffect(() => {
@@ -133,34 +169,44 @@ export function SupiOmmiApp({
     return () => clearInterval(timer);
   }, []);
 
-  // Load initial data when unlocked
+  // Load initial data when unlocked on client (skip redundant fetch when SSR already passed initialData)
   useEffect(() => {
-    if (authenticated) {
-      if (!initialData) {
-        setLoading(true);
-      }
+    if (authenticated && !initialData) {
+      setLoading(true);
       void fetchRoomData();
     }
   }, [authenticated, initialData, fetchRoomData]);
 
-  // Real-time sync: Supabase Realtime when configured + SSE fallback for local/same-server devices
+  // Real-time sync: Supabase Realtime when configured, local SSE in dev, or lightweight polling on serverless
   useEffect(() => {
     if (!authenticated) return;
 
-    const eventSource = new EventSource('/api/events');
-    eventSource.addEventListener('room', (evt) => {
-      try {
-        const parsed = JSON.parse((evt as MessageEvent).data) as {
-          type?: string;
-        };
-        if (parsed.type === 'love_burst') {
-          triggerHeartBurst();
+    let eventSource: EventSource | null = null;
+    if (realtimeMode === 'sse') {
+      eventSource = new EventSource('/api/events');
+      eventSource.addEventListener('room', (evt) => {
+        try {
+          const parsed = JSON.parse((evt as MessageEvent).data) as {
+            type?: string;
+          };
+          if (parsed.type === 'love_burst') {
+            triggerHeartBurst();
+          }
+          scheduleRoomRefresh();
+        } catch {
+          scheduleRoomRefresh();
         }
-        void fetchRoomData();
-      } catch {
-        void fetchRoomData();
-      }
-    });
+      });
+    }
+
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    if (realtimeMode === 'poll') {
+      pollTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          void fetchRoomData();
+        }
+      }, 4000);
+    }
 
     const supabase = getSupabaseBrowserClient();
     let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
@@ -171,65 +217,84 @@ export function SupiOmmiApp({
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'messages', filter: `room_id=eq.${roomId}` },
-          () => void fetchRoomData()
+          () => scheduleRoomRefresh()
         )
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'petitions', filter: `room_id=eq.${roomId}` },
-          () => void fetchRoomData()
+          () => scheduleRoomRefresh()
         )
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'memories', filter: `room_id=eq.${roomId}` },
-          () => void fetchRoomData()
+          () => scheduleRoomRefresh()
         )
         .on(
           'postgres_changes',
           { event: 'INSERT', schema: 'public', table: 'love_pings', filter: `room_id=eq.${roomId}` },
           () => {
             triggerHeartBurst();
-            void fetchRoomData();
+            scheduleRoomRefresh();
           }
         )
         .subscribe();
     }
 
     return () => {
-      eventSource.close();
+      if (eventSource) eventSource.close();
+      if (pollTimer) clearInterval(pollTimer);
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
       if (supabase && channel) {
         void supabase.removeChannel(channel);
       }
     };
-  }, [authenticated, storageMode, roomId, fetchRoomData, triggerHeartBurst]);
+  }, [authenticated, storageMode, realtimeMode, roomId, fetchRoomData, scheduleRoomRefresh, triggerHeartBurst]);
 
   const handleSendMessage = async (
     sender: Sender,
     content: string,
     mood: string
   ): Promise<boolean> => {
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const optimisticMsg: Message = {
+      id: tempId,
+      room_id: roomId,
+      sender,
+      content,
+      mood,
+      created_at: new Date().toISOString(),
+    };
+
+    // Show immediately in both the corner box and OUR LITTLE CONVERSATION
+    setMessages((prev) => [...prev, optimisticMsg]);
+
     try {
-      const res = await fetch('/api/messages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sender, content, mood }),
-      });
+      const res = await fetchWithTimeout(
+        '/api/messages',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sender, content, mood }),
+        },
+        10000
+      );
       const data = (await res.json()) as { message?: Message; error?: string };
       if (!res.ok || !data.message) {
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
         notify('error', data.error ?? 'Failed to send message.');
         return false;
       }
-      setMessages((prev) =>
-        prev.some((m) => m.id === data.message!.id)
-          ? prev
-          : [...prev, data.message!]
-      );
-      notify(
-        'success',
-        sender === 'ommi' ? 'Message sent from Ommi 💙' : 'Message sent from Supi 🌸'
-      );
+      setMessages((prev) => {
+        const alreadyHasReal = prev.some((m) => m.id === data.message!.id);
+        if (alreadyHasReal) {
+          return prev.filter((m) => m.id !== tempId);
+        }
+        return prev.map((m) => (m.id === tempId ? data.message! : m));
+      });
       return true;
     } catch {
-      notify('error', 'Network error while sending message.');
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      notify('error', 'Could not send message right now. Please try again.');
       return false;
     }
   };
@@ -255,7 +320,7 @@ export function SupiOmmiApp({
     emoji: string
   ): Promise<boolean> => {
     try {
-      const res = await fetch('/api/petitions', {
+      const res = await fetchWithTimeout('/api/petitions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content, emoji, createdBy: 'supi' }),
@@ -284,7 +349,7 @@ export function SupiOmmiApp({
     emoji: string
   ): Promise<boolean> => {
     try {
-      const res = await fetch('/api/petitions', {
+      const res = await fetchWithTimeout('/api/petitions', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, content, emoji }),
@@ -307,7 +372,7 @@ export function SupiOmmiApp({
 
   const handleDeletePetition = async (id: string): Promise<boolean> => {
     try {
-      const res = await fetch(`/api/petitions?id=${encodeURIComponent(id)}`, {
+      const res = await fetchWithTimeout(`/api/petitions?id=${encodeURIComponent(id)}`, {
         method: 'DELETE',
       });
       if (!res.ok) {
@@ -330,7 +395,7 @@ export function SupiOmmiApp({
     emoji: string;
   }): Promise<boolean> => {
     try {
-      const res = await fetch('/api/memories', {
+      const res = await fetchWithTimeout('/api/memories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
@@ -355,7 +420,7 @@ export function SupiOmmiApp({
 
   const handleDeleteMemory = async (id: string): Promise<boolean> => {
     try {
-      const res = await fetch(`/api/memories?id=${encodeURIComponent(id)}`, {
+      const res = await fetchWithTimeout(`/api/memories?id=${encodeURIComponent(id)}`, {
         method: 'DELETE',
       });
       if (!res.ok) {

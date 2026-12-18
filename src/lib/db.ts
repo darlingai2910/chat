@@ -213,10 +213,12 @@ export async function getRoomData(): Promise<RoomData> {
       memories: (memRes.data ?? []) as Memory[],
       loveCount: loveRes.count ?? 0,
       storageMode: 'supabase',
+      realtimeMode: 'supabase',
       roomId,
     };
   }
 
+  const localRealtimeMode = process.env.VERCEL === '1' ? 'poll' : 'sse';
   const db = getSqliteDb();
   if (!db) {
     const store = getJsonStore();
@@ -232,6 +234,7 @@ export async function getRoomData(): Promise<RoomData> {
         .sort((a, b) => b.created_at.localeCompare(a.created_at)),
       loveCount: store.lovePings.filter((l) => l.room_id === roomId).length,
       storageMode: 'sqlite',
+      realtimeMode: localRealtimeMode,
       roomId,
     };
   }
@@ -266,6 +269,7 @@ export async function getRoomData(): Promise<RoomData> {
     memories,
     loveCount: loveRow.c,
     storageMode: 'sqlite',
+    realtimeMode: localRealtimeMode,
     roomId,
   };
 }

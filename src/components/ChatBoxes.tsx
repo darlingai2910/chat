@@ -81,12 +81,9 @@ export function ChatBoxes({
 }: ChatBoxesProps) {
   const [ommiText, setOmmiText] = useState('');
   const [ommiMood, setOmmiMood] = useState('💙');
-  const [ommiSending, setOmmiSending] = useState(false);
 
   const [supiText, setSupiText] = useState('');
   const [supiMood, setSupiMood] = useState('🌸');
-  const [supiSending, setSupiSending] = useState(false);
-
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
 
@@ -108,22 +105,28 @@ export function ChatBoxes({
     });
   }, [messages.length]);
 
-  const submitOmmi = async (e?: React.FormEvent) => {
+  const submitOmmi = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!ommiText.trim() || ommiSending) return;
-    setOmmiSending(true);
-    const ok = await onSendMessage('ommi', ommiText.trim(), ommiMood);
-    if (ok) setOmmiText('');
-    setOmmiSending(false);
+    const trimmed = ommiText.trim();
+    if (!trimmed) return;
+    setOmmiText('');
+    void onSendMessage('ommi', trimmed, ommiMood).then((ok) => {
+      if (!ok) {
+        setOmmiText((curr) => curr || trimmed);
+      }
+    });
   };
 
-  const submitSupi = async (e?: React.FormEvent) => {
+  const submitSupi = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!supiText.trim() || supiSending) return;
-    setSupiSending(true);
-    const ok = await onSendMessage('supi', supiText.trim(), supiMood);
-    if (ok) setSupiText('');
-    setSupiSending(false);
+    const trimmed = supiText.trim();
+    if (!trimmed) return;
+    setSupiText('');
+    void onSendMessage('supi', trimmed, supiMood).then((ok) => {
+      if (!ok) {
+        setSupiText((curr) => curr || trimmed);
+      }
+    });
   };
 
   const handleDelete = async (id: string) => {
@@ -280,11 +283,11 @@ export function ChatBoxes({
 
             <button
               type="submit"
-              disabled={ommiSending || !ommiText.trim()}
+              disabled={!ommiText.trim()}
               className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-sky-200 transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
-              {ommiSending ? 'Sending...' : 'Send from Ommi 💙'}
+              Send from Ommi 💙
             </button>
           </form>
         </article>
@@ -365,6 +368,7 @@ export function ChatBoxes({
                           }`}
                         >
                           {formatDayLabel(msg.created_at)} · {formatTime(msg.created_at)}
+                          {msg.id.startsWith('temp-') ? ' · ⏳' : ''}
                         </div>
                       </div>
                     </div>
@@ -507,11 +511,11 @@ export function ChatBoxes({
 
             <button
               type="submit"
-              disabled={supiSending || !supiText.trim()}
+              disabled={!supiText.trim()}
               className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-fuchsia-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-pink-200 transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
-              {supiSending ? 'Sending...' : 'Send from Supi 🌸'}
+              Send from Supi 🌸
             </button>
           </form>
         </article>
