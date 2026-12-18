@@ -169,11 +169,11 @@ export function ChatBoxes({
   return (
     <section id="chat-section" className="scroll-mt-8">
       <div className="mb-6 text-center">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3.5 py-1 text-xs font-semibold text-pink-700 shadow-sm">
-          <Sparkles className="h-3.5 w-3.5 text-pink-500" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-3.5 py-1 text-xs font-semibold text-blue-700 shadow-sm">
+          <Sparkles className="h-3.5 w-3.5 text-blue-500" />
           TWO CORNERS, ONE HEART
         </span>
-        <h2 className="font-display mt-2 text-3xl font-bold text-[#3b2338] sm:text-4xl">
+        <h2 className="font-display mt-2 text-3xl font-bold text-[#1b2d4b] sm:text-4xl">
           Our Little Love Exchange 💌
         </h2>
       </div>
@@ -293,17 +293,17 @@ export function ChatBoxes({
         </article>
 
         {/* BOX 2: OUR CONVERSATION */}
-        <article className="glass-card relative flex h-[540px] flex-col rounded-3xl border-pink-200/70 bg-gradient-to-b from-white/85 to-pink-50/70 p-5 shadow-[0_18px_45px_rgba(236,72,153,0.14)]">
-          <header className="flex items-center justify-between border-b border-pink-100 pb-3.5">
+        <article className="glass-card relative flex h-[540px] flex-col rounded-3xl border-sky-200/80 bg-gradient-to-b from-white/90 to-sky-50/75 p-5 shadow-[0_18px_45px_rgba(59,130,246,0.14)]">
+          <header className="flex items-center justify-between border-b border-sky-100 pb-3.5">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-100 via-rose-100 to-purple-100 text-xl shadow-inner">
-                💗
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-100 via-blue-100 to-indigo-100 text-xl shadow-inner">
+                🩵
               </div>
               <div>
-                <h3 className="text-sm font-bold tracking-wider text-[#5b2849] uppercase">
+                <h3 className="text-sm font-bold tracking-wider text-[#1b2d4b] uppercase">
                   OUR LITTLE CONVERSATION
                 </h3>
-                <p className="text-xs font-medium text-pink-600">
+                <p className="text-xs font-medium text-blue-600">
                   Live together · {messages.length} total messages
                 </p>
               </div>
@@ -319,7 +319,7 @@ export function ChatBoxes({
             className="soft-scroll mt-4 flex-1 space-y-3 overflow-y-auto pr-1"
           >
             {messages.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center px-6 text-center text-sm text-pink-700/65">
+              <div className="flex h-full flex-col items-center justify-center px-6 text-center text-sm text-blue-700/65">
                 <span className="mb-2 text-3xl">💌</span>
                 Your shared conversation appears here in real time. Send a
                 message from either corner!
@@ -336,7 +336,7 @@ export function ChatBoxes({
                   <React.Fragment key={msg.id}>
                     {showDateDivider && (
                       <div className="my-2 flex justify-center">
-                        <span className="rounded-full border border-pink-200/70 bg-white/90 px-3 py-0.5 text-[11px] font-semibold text-pink-700 shadow-xs">
+                        <span className="rounded-full border border-sky-200/80 bg-white/95 px-3 py-0.5 text-[11px] font-semibold text-blue-700 shadow-xs">
                           {formatDateBanner(msg.created_at)}
                         </span>
                       </div>
@@ -349,12 +349,12 @@ export function ChatBoxes({
                       <div
                         className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-sm ${
                           isOmmi
-                            ? 'rounded-tl-sm border border-sky-200/70 bg-gradient-to-br from-sky-50 to-indigo-50/90 text-[#25324a]'
-                            : 'rounded-tr-sm border border-pink-200/70 bg-gradient-to-br from-pink-50 to-rose-100/80 text-[#4a2239]'
+                            ? 'rounded-tl-sm border border-sky-200/80 bg-gradient-to-br from-sky-50 to-blue-100/80 text-[#1e2e4a]'
+                            : 'rounded-tr-sm border border-indigo-200/80 bg-gradient-to-br from-indigo-50 to-purple-50/90 text-[#282b52]'
                         }`}
                       >
                         <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold">
-                          <span className={isOmmi ? 'text-sky-700' : 'text-pink-700'}>
+                          <span className={isOmmi ? 'text-blue-700' : 'text-indigo-700'}>
                             {isOmmi ? 'Ommi 💙' : 'Supi 🌸'}
                           </span>
                           <span>{msg.mood}</span>
@@ -364,7 +364,7 @@ export function ChatBoxes({
                         </p>
                         <div
                           className={`mt-1 text-[10px] ${
-                            isOmmi ? 'text-sky-600/75' : 'text-pink-600/75'
+                            isOmmi ? 'text-blue-600/80' : 'text-indigo-600/80'
                           }`}
                         >
                           {formatDayLabel(msg.created_at)} · {formatTime(msg.created_at)}
@@ -378,10 +378,10 @@ export function ChatBoxes({
             )}
           </div>
 
-          <div className="mt-3 space-y-2 border-t border-pink-100/80 pt-3">
-            <div className="flex items-center justify-between rounded-2xl bg-white/75 px-3.5 py-1.5 text-[11px] font-medium text-[#7b5772]">
+          <div className="mt-3 space-y-2 border-t border-sky-100/80 pt-3">
+            <div className="flex items-center justify-between rounded-2xl bg-white/80 px-3.5 py-1.5 text-[11px] font-medium text-[#4f6a8c]">
               <span>← Ommi on the left</span>
-              <span>💗</span>
+              <span>🩵</span>
               <span>Supi on the right →</span>
             </div>
 
@@ -390,7 +390,7 @@ export function ChatBoxes({
                 type="button"
                 onClick={handleDownloadChatPdf}
                 disabled={exportingPdf || messages.length === 0}
-                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 px-3 py-2 text-xs font-semibold text-white shadow-sm shadow-pink-200 transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500 px-3 py-2 text-xs font-semibold text-white shadow-sm shadow-sky-200 transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <Download className="h-3.5 w-3.5" />
                 {exportingPdf ? 'Exporting...' : 'Download Chat PDF'}
@@ -399,7 +399,7 @@ export function ChatBoxes({
                 type="button"
                 onClick={handleDownloadChatHtml}
                 disabled={messages.length === 0}
-                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-pink-200 bg-white/90 px-3 py-2 text-xs font-semibold text-pink-700 shadow-xs transition hover:bg-pink-50 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-sky-200 bg-white/90 px-3 py-2 text-xs font-semibold text-blue-700 shadow-xs transition hover:bg-sky-50 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <FileText className="h-3.5 w-3.5" />
                 Download Chat Page
@@ -410,21 +410,21 @@ export function ChatBoxes({
 
         {/* BOX 3: HER SIDE (SUPI'S CORNER) */}
         <article className="glass-card flex h-[540px] flex-col rounded-3xl p-5 transition-transform duration-300 hover:-translate-y-0.5">
-          <header className="flex items-center justify-between border-b border-pink-100/80 pb-3.5">
+          <header className="flex items-center justify-between border-b border-indigo-100/80 pb-3.5">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-100 to-rose-100 text-xl shadow-inner">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-100 to-purple-100 text-xl shadow-inner">
                 🌷
               </div>
               <div>
-                <h3 className="text-sm font-bold tracking-wider text-pink-900 uppercase">
+                <h3 className="text-sm font-bold tracking-wider text-indigo-950 uppercase">
                   SUPI&apos;S CORNER
                 </h3>
-                <p className="text-xs font-medium text-pink-600">
+                <p className="text-xs font-medium text-indigo-600">
                   Supi 🌸 • {supiMessages.length} notes
                 </p>
               </div>
             </div>
-            <span className="rounded-full bg-pink-100/90 px-2.5 py-1 text-xs font-semibold text-pink-700">
+            <span className="rounded-full bg-indigo-100/90 px-2.5 py-1 text-xs font-semibold text-indigo-700">
               Her Side 🌸
             </span>
           </header>
@@ -435,7 +435,7 @@ export function ChatBoxes({
             className="soft-scroll my-4 flex-1 space-y-2.5 overflow-y-auto pr-1"
           >
             {supiMessages.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center text-center text-xs text-pink-700/60">
+              <div className="flex h-full flex-col items-center justify-center text-center text-xs text-indigo-700/60">
                 <span className="mb-1 text-2xl">🌸</span>
                 No messages from Supi yet. Leave a sweet note below!
               </div>
@@ -443,10 +443,10 @@ export function ChatBoxes({
               supiMessages.map((msg) => (
                 <div
                   key={msg.id}
-                  className="group animate-fade-in relative rounded-2xl rounded-tr-md border border-pink-100 bg-gradient-to-br from-pink-50/95 to-rose-50/85 px-3.5 py-2.5 shadow-sm"
+                  className="group animate-fade-in relative rounded-2xl rounded-tr-md border border-indigo-100 bg-gradient-to-br from-indigo-50/95 to-purple-50/85 px-3.5 py-2.5 shadow-sm"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm leading-relaxed whitespace-pre-wrap text-[#4a2239]">
+                    <p className="text-sm leading-relaxed whitespace-pre-wrap text-[#282b52]">
                       {msg.content}
                     </p>
                     <button
@@ -454,12 +454,12 @@ export function ChatBoxes({
                       onClick={() => handleDelete(msg.id)}
                       disabled={deletingId === msg.id}
                       aria-label="Delete Supi message"
-                      className="cursor-pointer rounded-lg p-1 text-pink-400 opacity-0 transition group-hover:opacity-100 hover:bg-pink-100 hover:text-rose-600 focus:opacity-100"
+                      className="cursor-pointer rounded-lg p-1 text-indigo-400 opacity-0 transition group-hover:opacity-100 hover:bg-indigo-100 hover:text-rose-600 focus:opacity-100"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-pink-600/80">
+                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-indigo-600/80">
                     <span>{msg.mood} Supi</span>
                     <span>
                       {formatDayLabel(msg.created_at)} · {formatTime(msg.created_at)}
@@ -471,9 +471,9 @@ export function ChatBoxes({
           </div>
 
           {/* Supi compose form */}
-          <form onSubmit={submitSupi} className="space-y-2.5 border-t border-pink-100/80 pt-3">
+          <form onSubmit={submitSupi} className="space-y-2.5 border-t border-indigo-100/80 pt-3">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-pink-700/80">
+              <span className="text-[11px] font-semibold text-indigo-700/80">
                 Mood:
               </span>
               <div className="flex gap-1">
@@ -484,8 +484,8 @@ export function ChatBoxes({
                     onClick={() => setSupiMood(m)}
                     className={`cursor-pointer rounded-full px-2 py-0.5 text-sm transition ${
                       supiMood === m
-                        ? 'scale-110 bg-pink-100 ring-2 ring-pink-300'
-                        : 'opacity-70 hover:bg-pink-50 hover:opacity-100'
+                        ? 'scale-110 bg-indigo-100 ring-2 ring-indigo-300'
+                        : 'opacity-70 hover:bg-indigo-50 hover:opacity-100'
                     }`}
                   >
                     {m}
@@ -506,13 +506,13 @@ export function ChatBoxes({
               }}
               placeholder="Write something cute to Ommi..."
               aria-label="Supi message input"
-              className="w-full resize-none rounded-2xl border border-pink-200/80 bg-white/90 px-3.5 py-2.5 text-sm text-[#4a2239] placeholder:text-pink-300 focus:border-pink-400 focus:ring-4 focus:ring-pink-100 focus:outline-none"
+              className="w-full resize-none rounded-2xl border border-indigo-200/80 bg-white/90 px-3.5 py-2.5 text-sm text-[#282b52] placeholder:text-indigo-300 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 focus:outline-none"
             />
 
             <button
               type="submit"
               disabled={!supiText.trim()}
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-fuchsia-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-pink-200 transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-500 via-blue-500 to-purple-500 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-200 transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
               Send from Supi 🌸

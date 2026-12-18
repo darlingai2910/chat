@@ -92,27 +92,27 @@ export function generateConversationPdf(messages: Message[]): void {
     firstDate === lastDate ? firstDate : `${firstDate} — ${lastDate}`;
 
   const drawChatCardFrame = (pageNum: number): number => {
-    // Soft blush pastel outer background
-    doc.setFillColor(255, 244, 249);
+    // Soft sky-blue pastel outer background
+    doc.setFillColor(237, 246, 255);
     doc.rect(0, 0, pageWidth, pageHeight, 'F');
 
     // Middle chat box glass card
-    doc.setFillColor(255, 250, 253);
-    doc.setDrawColor(249, 168, 212);
+    doc.setFillColor(250, 252, 255);
+    doc.setDrawColor(147, 197, 253);
     doc.setLineWidth(0.45);
     doc.roundedRect(cardX, cardY, cardWidth, cardHeight, 6, 6, 'FD');
 
     // Card header band
-    doc.setFillColor(255, 241, 247);
+    doc.setFillColor(239, 246, 255);
     doc.roundedRect(cardX + 0.3, cardY + 0.3, cardWidth - 0.6, pageNum === 1 ? 23 : 16, 5.5, 5.5, 'F');
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(pageNum === 1 ? 13 : 11);
-    doc.setTextColor(91, 40, 73);
+    doc.setTextColor(27, 45, 75);
     const titleTokens = tokenizeWithEmojis(
       pageNum === 1
-        ? 'OUR LITTLE CONVERSATION 💗'
-        : 'OUR LITTLE CONVERSATION 💗 (Continued)'
+        ? 'OUR LITTLE CONVERSATION 🩵'
+        : 'OUR LITTLE CONVERSATION 🩵 (Continued)'
     );
     drawRichLine(
       doc,
@@ -126,7 +126,7 @@ export function generateConversationPdf(messages: Message[]): void {
     if (pageNum === 1) {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8.5);
-      doc.setTextColor(219, 39, 119);
+      doc.setTextColor(37, 99, 235);
       doc.text(
         `SUPI-OMMI  •  ${messages.length} messages  •  ${dateRange}`,
         innerLeft,
@@ -136,7 +136,7 @@ export function generateConversationPdf(messages: Message[]): void {
 
     // Divider line under card header
     const headerBottom = cardY + (pageNum === 1 ? 23.5 : 16.5);
-    doc.setDrawColor(252, 231, 243);
+    doc.setDrawColor(219, 234, 254);
     doc.setLineWidth(0.35);
     doc.line(innerLeft, headerBottom, innerRight, headerBottom);
 
@@ -169,8 +169,8 @@ export function generateConversationPdf(messages: Message[]): void {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
       const pillWidth = Math.min(doc.getTextWidth(dayLabel) + 12, 95);
-      doc.setFillColor(253, 242, 248);
-      doc.setDrawColor(251, 207, 232);
+      doc.setFillColor(239, 246, 255);
+      doc.setDrawColor(191, 219, 254);
       doc.setLineWidth(0.25);
       doc.roundedRect(
         pageWidth / 2 - pillWidth / 2,
@@ -181,7 +181,7 @@ export function generateConversationPdf(messages: Message[]): void {
         3,
         'FD'
       );
-      doc.setTextColor(190, 24, 93);
+      doc.setTextColor(29, 78, 216);
       doc.text(dayLabel, pageWidth / 2, cursorY + 0.5, { align: 'center' });
       cursorY += 8.5;
       lastDayKey = dayKey;
@@ -233,8 +233,8 @@ export function generateConversationPdf(messages: Message[]): void {
       doc.setFillColor(239, 246, 255);
       doc.setDrawColor(191, 219, 254);
     } else {
-      doc.setFillColor(253, 242, 248);
-      doc.setDrawColor(251, 207, 232);
+      doc.setFillColor(238, 242, 255);
+      doc.setDrawColor(199, 210, 254);
     }
     doc.setLineWidth(0.35);
     doc.roundedRect(bubbleX, cursorY, bubbleWidth, bubbleHeight, 3.5, 3.5, 'FD');
@@ -245,7 +245,7 @@ export function generateConversationPdf(messages: Message[]): void {
     if (isOmmi) {
       doc.setTextColor(29, 78, 216);
     } else {
-      doc.setTextColor(190, 24, 93);
+      doc.setTextColor(67, 56, 202);
     }
     drawRichLine(
       doc,
@@ -260,9 +260,9 @@ export function generateConversationPdf(messages: Message[]): void {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9.8);
     if (isOmmi) {
-      doc.setTextColor(37, 50, 74);
+      doc.setTextColor(30, 46, 74);
     } else {
-      doc.setTextColor(74, 34, 57);
+      doc.setTextColor(40, 43, 82);
     }
 
     let textY = cursorY + bubblePadY + 8.0;
@@ -282,9 +282,9 @@ export function generateConversationPdf(messages: Message[]): void {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     if (isOmmi) {
-      doc.setTextColor(59, 130, 246);
+      doc.setTextColor(37, 99, 235);
     } else {
-      doc.setTextColor(219, 39, 119);
+      doc.setTextColor(79, 70, 229);
     }
     doc.text(timeText, bubbleX + bubblePadX, textY + 0.8);
 
@@ -366,21 +366,21 @@ export function generateConversationHtml(messages: Message[]): void {
       min-height: 100vh;
       padding: 32px 16px 48px;
       font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
-      color: #3b2338;
+      color: #1b2d4b;
       background:
-        radial-gradient(circle at 12% 14%, rgba(255, 204, 224, 0.55) 0%, transparent 40%),
-        radial-gradient(circle at 88% 12%, rgba(221, 214, 254, 0.65) 0%, transparent 42%),
-        radial-gradient(circle at 50% 82%, rgba(254, 240, 219, 0.7) 0%, transparent 48%),
-        linear-gradient(155deg, #fff5f9 0%, #f6efff 48%, #fffdf8 100%);
+        radial-gradient(circle at 12% 14%, rgba(178, 219, 255, 0.72) 0%, transparent 42%),
+        radial-gradient(circle at 88% 12%, rgba(196, 211, 255, 0.68) 0%, transparent 44%),
+        radial-gradient(circle at 50% 82%, rgba(224, 242, 254, 0.8) 0%, transparent 48%),
+        linear-gradient(155deg, #edf6ff 0%, #e4efff 48%, #f8fbff 100%);
     }
     .chat-card {
       max-width: 780px;
       margin: 0 auto;
       border-radius: 28px;
       padding: 24px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 244, 249, 0.88) 100%);
-      border: 1px solid rgba(249, 168, 212, 0.55);
-      box-shadow: 0 20px 50px rgba(236, 72, 153, 0.14);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(240, 247, 255, 0.9) 100%);
+      border: 1px solid rgba(147, 197, 253, 0.6);
+      box-shadow: 0 20px 50px rgba(59, 130, 246, 0.14);
     }
     .card-header {
       display: flex;
@@ -388,7 +388,7 @@ export function generateConversationHtml(messages: Message[]): void {
       justify-content: space-between;
       gap: 12px;
       padding-bottom: 16px;
-      border-bottom: 1px solid rgba(251, 207, 232, 0.7);
+      border-bottom: 1px solid rgba(191, 219, 254, 0.7);
     }
     .header-left {
       display: flex;
@@ -403,29 +403,29 @@ export function generateConversationHtml(messages: Message[]): void {
       align-items: center;
       justify-content: center;
       font-size: 22px;
-      background: linear-gradient(135deg, #fce7f3, #ffe4e6, #f3e8ff);
+      background: linear-gradient(135deg, #e0f2fe, #dbeafe, #e0e7ff);
     }
     h1 {
       margin: 0;
       font-size: 15px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: #5b2849;
+      color: #1b2d4b;
     }
     .subtitle {
       margin: 3px 0 0;
       font-size: 12px;
       font-weight: 600;
-      color: #db2777;
+      color: #2563eb;
     }
     .badge {
       border-radius: 9999px;
       background: #fff;
-      border: 1px solid rgba(249, 168, 212, 0.7);
+      border: 1px solid rgba(147, 197, 253, 0.7);
       padding: 6px 12px;
       font-size: 11px;
       font-weight: 700;
-      color: #831843;
+      color: #1e40af;
     }
     .messages {
       display: flex;
@@ -439,13 +439,13 @@ export function generateConversationHtml(messages: Message[]): void {
       margin: 8px 0 4px;
     }
     .day-divider span {
-      background: rgba(255, 255, 255, 0.9);
-      border: 1px solid rgba(251, 207, 232, 0.8);
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid rgba(191, 219, 254, 0.9);
       border-radius: 9999px;
       padding: 4px 12px;
       font-size: 11px;
       font-weight: 700;
-      color: #be185d;
+      color: #1d4ed8;
     }
     .msg-row {
       display: flex;
@@ -457,19 +457,19 @@ export function generateConversationHtml(messages: Message[]): void {
       max-width: 82%;
       padding: 11px 15px;
       border-radius: 18px;
-      box-shadow: 0 2px 8px rgba(59, 35, 56, 0.05);
+      box-shadow: 0 2px 8px rgba(27, 45, 75, 0.06);
     }
     .bubble-ommi {
       border-top-left-radius: 5px;
-      background: linear-gradient(135deg, #f0f9ff, #eef2ff);
-      border: 1px solid rgba(186, 230, 253, 0.9);
-      color: #25324a;
+      background: linear-gradient(135deg, #f0f9ff, #dbeafe);
+      border: 1px solid rgba(186, 230, 253, 0.95);
+      color: #1e2e4a;
     }
     .bubble-supi {
       border-top-right-radius: 5px;
-      background: linear-gradient(135deg, #fdf2f8, #ffe4e6);
-      border: 1px solid rgba(251, 207, 232, 0.9);
-      color: #4a2239;
+      background: linear-gradient(135deg, #eef2ff, #f3e8ff);
+      border: 1px solid rgba(199, 210, 254, 0.95);
+      color: #282b52;
     }
     .bubble-meta {
       font-size: 11px;
@@ -477,7 +477,7 @@ export function generateConversationHtml(messages: Message[]): void {
       margin-bottom: 4px;
     }
     .bubble-ommi .bubble-meta { color: #1d4ed8; }
-    .bubble-supi .bubble-meta { color: #be185d; }
+    .bubble-supi .bubble-meta { color: #4338ca; }
     .bubble-text {
       font-size: 14px;
       line-height: 1.55;
@@ -489,23 +489,23 @@ export function generateConversationHtml(messages: Message[]): void {
       opacity: 0.78;
     }
     .bubble-ommi .bubble-time { color: #2563eb; }
-    .bubble-supi .bubble-time { color: #db2777; }
+    .bubble-supi .bubble-time { color: #4f46e5; }
     .card-footer {
       display: flex;
       justify-content: space-between;
       align-items: center;
       border-radius: 16px;
-      background: rgba(255, 255, 255, 0.8);
+      background: rgba(255, 255, 255, 0.85);
       padding: 10px 14px;
       font-size: 11px;
       font-weight: 600;
-      color: #7b5772;
+      color: #4f6a8c;
     }
     .page-note {
       text-align: center;
       margin-top: 18px;
       font-size: 12px;
-      color: #7a5c73;
+      color: #4f6a8c;
     }
   </style>
 </head>

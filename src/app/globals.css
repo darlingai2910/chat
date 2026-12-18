@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
 :root {
-  --bg-blush: #fff6fa;
-  --bg-lavender: #f4efff;
-  --bg-cream: #fffdf8;
-  --ink-plum: #3b2338;
-  --ink-muted: #7a5c73;
-  --rose-accent: #ec4899;
-  --sky-accent: #3b82f6;
+  --bg-sky: #edf6ff;
+  --bg-periwinkle: #e4efff;
+  --bg-pearl: #f9fcff;
+  --ink-navy: #1b2d4b;
+  --ink-muted: #4f6a8c;
+  --blue-accent: #3b82f6;
+  --indigo-accent: #6366f1;
 }
 
 html {
@@ -15,12 +15,12 @@ html {
 }
 
 body {
-  color: var(--ink-plum);
+  color: var(--ink-navy);
   background:
-    radial-gradient(circle at 12% 14%, rgba(255, 204, 224, 0.55) 0%, transparent 40%),
-    radial-gradient(circle at 88% 12%, rgba(221, 214, 254, 0.65) 0%, transparent 42%),
-    radial-gradient(circle at 50% 82%, rgba(254, 240, 219, 0.7) 0%, transparent 48%),
-    linear-gradient(155deg, #fff5f9 0%, #f6efff 48%, #fffdf8 100%);
+    radial-gradient(circle at 12% 14%, rgba(178, 219, 255, 0.72) 0%, transparent 42%),
+    radial-gradient(circle at 88% 12%, rgba(196, 211, 255, 0.68) 0%, transparent 44%),
+    radial-gradient(circle at 50% 82%, rgba(224, 242, 254, 0.8) 0%, transparent 48%),
+    linear-gradient(155deg, #edf6ff 0%, #e4efff 48%, #f8fbff 100%);
   min-height: 100vh;
   overflow-x: hidden;
 }
@@ -34,21 +34,21 @@ body {
 }
 
 .glass-card {
-  background: rgba(255, 255, 255, 0.76);
+  background: rgba(255, 255, 255, 0.78);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.9);
   box-shadow:
-    0 14px 38px rgba(236, 72, 153, 0.1),
-    0 4px 12px rgba(139, 92, 246, 0.06);
+    0 14px 38px rgba(59, 130, 246, 0.12),
+    0 4px 12px rgba(99, 102, 241, 0.06);
 }
 
 .parchment-card {
-  background: linear-gradient(180deg, #fffefb 0%, #fff8fb 100%);
-  border: 1px solid rgba(244, 114, 182, 0.25);
+  background: linear-gradient(180deg, #ffffff 0%, #f4f9ff 100%);
+  border: 1px solid rgba(96, 165, 250, 0.28);
   box-shadow:
-    0 20px 50px rgba(219, 39, 119, 0.1),
-    inset 0 0 0 6px rgba(255, 245, 250, 0.9);
+    0 20px 50px rgba(37, 99, 235, 0.1),
+    inset 0 0 0 6px rgba(240, 247, 255, 0.92);
 }
 
 @keyframes floatUpSlow {
@@ -57,10 +57,10 @@ body {
     opacity: 0;
   }
   15% {
-    opacity: 0.65;
+    opacity: 0.75;
   }
   80% {
-    opacity: 0.5;
+    opacity: 0.6;
   }
   100% {
     transform: translateY(-105vh) translateX(24px) scale(1.15) rotate(14deg);
@@ -127,9 +127,9 @@ body {
   background: transparent;
 }
 .soft-scroll::-webkit-scrollbar-thumb {
-  background: rgba(236, 72, 153, 0.22);
+  background: rgba(59, 130, 246, 0.24);
   border-radius: 9999px;
 }
 .soft-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(236, 72, 153, 0.4);
+  background: rgba(59, 130, 246, 0.42);
 }

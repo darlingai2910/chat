@@ -36,7 +36,7 @@ interface ToastState {
   text: string;
 }
 
-const BURST_EMOJIS = ['💗', '💖', '🥹', '🌷', '✨', '💌', '❤️'];
+const BURST_EMOJIS = ['🩵', '🤍', '💙', '💗', '✨', '💌', '🫶'];
 
 async function fetchWithTimeout(
   input: RequestInfo | URL,
@@ -492,7 +492,7 @@ export function SupiOmmiApp({
           role="status"
           className={`animate-fade-in fixed right-4 bottom-5 z-50 rounded-2xl px-4 py-3 text-xs font-semibold shadow-xl backdrop-blur-md sm:right-6 sm:text-sm ${
             toast.kind === 'success'
-              ? 'border border-pink-200 bg-white/95 text-[#4a2239]'
+              ? 'border border-sky-200 bg-white/95 text-[#1b2d4b]'
               : 'border border-rose-300 bg-rose-50/95 text-rose-700'
           }`}
         >
@@ -502,35 +502,35 @@ export function SupiOmmiApp({
 
       {/* Top Navigation & Live Clock Bar */}
       <nav className="relative z-10 mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 pt-5 sm:px-6 lg:px-8">
-        <div className="glass-card flex items-center gap-3 rounded-2xl px-4 py-2 text-xs font-medium text-[#5c3c55]">
-          <Clock className="h-4 w-4 text-pink-500" />
+        <div className="glass-card flex items-center gap-3 rounded-2xl px-4 py-2 text-xs font-medium text-[#355075]">
+          <Clock className="h-4 w-4 text-blue-500" />
           <span className="font-semibold tabular-nums" data-testid="live-clock">
             {clockText || '--:--:--'}
           </span>
-          <span className="hidden text-pink-300 sm:inline">•</span>
+          <span className="hidden text-sky-300 sm:inline">•</span>
           <span className="hidden sm:inline">{dateText}</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <a
             href="#chat-section"
-            className="rounded-2xl bg-white/75 px-3.5 py-2 text-xs font-semibold text-[#5c3c55] shadow-sm transition hover:bg-white"
+            className="rounded-2xl bg-white/80 px-3.5 py-2 text-xs font-semibold text-[#355075] shadow-sm transition hover:bg-white"
           >
-            <MessageCircleHeart className="mr-1 inline h-3.5 w-3.5 text-pink-500" />
+            <MessageCircleHeart className="mr-1 inline h-3.5 w-3.5 text-blue-500" />
             Chat
           </a>
           <a
             href="#petitions-section"
-            className="rounded-2xl bg-white/75 px-3.5 py-2 text-xs font-semibold text-[#5c3c55] shadow-sm transition hover:bg-white"
+            className="rounded-2xl bg-white/80 px-3.5 py-2 text-xs font-semibold text-[#355075] shadow-sm transition hover:bg-white"
           >
-            <ScrollText className="mr-1 inline h-3.5 w-3.5 text-purple-500" />
+            <ScrollText className="mr-1 inline h-3.5 w-3.5 text-indigo-500" />
             Petitions ({petitions.length})
           </a>
           <button
             type="button"
             onClick={handleSendLove}
             disabled={sendingLove}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-pink-200 transition hover:scale-105 active:scale-95"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-2xl bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-sky-200 transition hover:scale-105 active:scale-95"
           >
             <Heart className="h-3.5 w-3.5 fill-white" />
             Send a little love 💗
@@ -540,7 +540,7 @@ export function SupiOmmiApp({
             onClick={() => void handleLockRoom()}
             title="Lock private room"
             aria-label="Lock room"
-            className="inline-flex cursor-pointer items-center gap-1 rounded-2xl border border-pink-200/80 bg-white/80 px-3 py-2 text-xs font-semibold text-[#6f5067] transition hover:bg-pink-50"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-2xl border border-sky-200/80 bg-white/80 px-3 py-2 text-xs font-semibold text-[#4f6a8c] transition hover:bg-sky-50"
           >
             <Lock className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Lock</span>
@@ -564,39 +564,39 @@ export function SupiOmmiApp({
         )}
         {/* Hero Welcome Banner */}
         <header className="glass-card animate-fade-in relative overflow-hidden rounded-[32px] px-6 py-10 text-center sm:px-10 sm:py-12">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-pink-100 via-rose-100 to-purple-100 px-4 py-1.5 text-xs font-bold tracking-wider text-pink-700 uppercase">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-sky-100 via-blue-100 to-indigo-100 px-4 py-1.5 text-xs font-bold tracking-wider text-blue-800 uppercase">
             <Sparkles className="h-3.5 w-3.5" />
             Our Private Sanctuary
           </div>
 
-          <h1 className="font-display text-5xl font-bold tracking-tight text-[#3b2338] sm:text-6xl">
+          <h1 className="font-display text-5xl font-bold tracking-tight text-[#1b2d4b] sm:text-6xl">
             SUPI-OMMI 💗
           </h1>
-          <p className="mt-2 text-base font-semibold text-pink-600 sm:text-lg">
+          <p className="mt-2 text-base font-semibold text-blue-600 sm:text-lg">
             A little world made just for us.
           </p>
-          <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-[#6f5067] sm:text-base">
+          <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-[#4f6a8c] sm:text-base">
             Two hearts, two perspectives, endless memories. Welcome to our little
             world! 💕
           </p>
 
           {/* Dynamic Counter Pills */}
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-            <div className="rounded-2xl bg-sky-50/90 px-4 py-2 text-xs font-semibold text-sky-800 ring-1 ring-sky-200/70">
+            <div className="rounded-2xl bg-sky-50/90 px-4 py-2 text-xs font-semibold text-sky-800 ring-1 ring-sky-200/80">
               💌 {messages.length} Shared Messages
             </div>
-            <div className="rounded-2xl bg-pink-50/90 px-4 py-2 text-xs font-semibold text-pink-800 ring-1 ring-pink-200/70">
-              🌷 {petitions.length} Relationship Petitions
+            <div className="rounded-2xl bg-blue-50/90 px-4 py-2 text-xs font-semibold text-blue-800 ring-1 ring-blue-200/80">
+              🤍 {petitions.length} Relationship Petitions
             </div>
-            <div className="rounded-2xl bg-purple-50/90 px-4 py-2 text-xs font-semibold text-purple-800 ring-1 ring-purple-200/70">
-              💗 {loveCount} Little Loves Sent
+            <div className="rounded-2xl bg-indigo-50/90 px-4 py-2 text-xs font-semibold text-indigo-800 ring-1 ring-indigo-200/80">
+              🩵 {loveCount} Little Loves Sent
             </div>
           </div>
         </header>
 
         {loading ? (
-          <div className="glass-card rounded-3xl py-20 text-center text-sm font-medium text-pink-700">
-            Loading our little world... ✨💗
+          <div className="glass-card rounded-3xl py-20 text-center text-sm font-medium text-blue-700">
+            Loading our little world... ✨🤍
           </div>
         ) : (
           <>
@@ -628,8 +628,8 @@ export function SupiOmmiApp({
       </main>
 
       {/* Romantic Footer */}
-      <footer className="relative z-10 border-t border-pink-200/60 bg-white/45 py-8 text-center backdrop-blur-sm">
-        <p className="text-sm font-medium text-[#5c3c55]">
+      <footer className="relative z-10 border-t border-sky-200/70 bg-white/50 py-8 text-center backdrop-blur-sm">
+        <p className="text-sm font-medium text-[#355075]">
           Made with love, for SUPI &amp; OMMI. Forever our little world. 💗
         </p>
       </footer>

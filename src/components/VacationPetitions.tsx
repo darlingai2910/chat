@@ -108,14 +108,14 @@ export function VacationPetitions({
   return (
     <section id="petitions-section" className="scroll-mt-8">
       <div className="mb-8 text-center">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3.5 py-1 text-xs font-semibold text-purple-700 shadow-sm">
-          <ScrollText className="h-3.5 w-3.5 text-pink-500" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-3.5 py-1 text-xs font-semibold text-blue-700 shadow-sm">
+          <ScrollText className="h-3.5 w-3.5 text-blue-500" />
           OUR RELATIONSHIP AGREEMENT
         </span>
-        <h2 className="font-display mt-2 text-3xl font-bold text-[#3b2338] sm:text-4xl">
-          OUR RELATIONSHIP PETITIONS 🌷💌
+        <h2 className="font-display mt-2 text-3xl font-bold text-[#1b2d4b] sm:text-4xl">
+          OUR RELATIONSHIP PETITIONS 🤍💌
         </h2>
-        <p className="mt-2 text-sm text-[#6f5067] sm:text-base">
+        <p className="mt-2 text-sm text-[#4f6a8c] sm:text-base">
           Every little wish deserves a place on our relationship list!
         </p>
       </div>
@@ -138,14 +138,14 @@ export function VacationPetitions({
                 onChange={(e) => setNewContent(e.target.value)}
                 placeholder="Write a relationship wish (e.g. We must always hug before saying goodnight.)"
                 maxLength={500}
-                className="w-full rounded-2xl border border-pink-200/80 bg-white/90 px-4 py-3 text-sm text-[#3b2338] placeholder:text-pink-300 focus:border-pink-400 focus:ring-4 focus:ring-pink-100 focus:outline-none"
+                className="w-full rounded-2xl border border-sky-200/90 bg-white/90 px-4 py-3 text-sm text-[#1b2d4b] placeholder:text-sky-300 focus:border-blue-400 focus:ring-4 focus:ring-sky-100 focus:outline-none"
               />
             </div>
 
             <button
               type="submit"
               disabled={adding || !newContent.trim()}
-              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-purple-500 px-6 py-3 text-sm font-semibold text-white shadow-md shadow-pink-200 transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500 px-6 py-3 text-sm font-semibold text-white shadow-md shadow-sky-200 transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Plus className="h-4 w-4" />
               {adding ? 'Adding...' : 'Add Petition'}
@@ -153,7 +153,7 @@ export function VacationPetitions({
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs font-semibold text-[#7b5772]">
+            <span className="mr-1 text-xs font-semibold text-[#4f6a8c]">
               Pick cute emoji:
             </span>
             {PETITION_EMOJIS.map((em) => (
@@ -163,8 +163,8 @@ export function VacationPetitions({
                 onClick={() => setNewEmoji(em)}
                 className={`cursor-pointer rounded-full px-2.5 py-1 text-sm transition ${
                   newEmoji === em
-                    ? 'scale-110 bg-pink-100 ring-2 ring-pink-300'
-                    : 'bg-white/60 opacity-75 hover:bg-pink-50 hover:opacity-100'
+                    ? 'scale-110 bg-sky-100 ring-2 ring-sky-300'
+                    : 'bg-white/60 opacity-75 hover:bg-sky-50 hover:opacity-100'
                 }`}
               >
                 {em}
@@ -176,20 +176,20 @@ export function VacationPetitions({
         {/* Document-Like Official Petition Card */}
         <div className="parchment-card rounded-[28px] p-6 sm:p-10">
           {/* Document Header */}
-          <div className="border-b border-pink-200/70 pb-6 text-center">
-            <p className="text-[11px] font-bold tracking-[0.25em] text-pink-500 uppercase">
+          <div className="border-b border-sky-200/70 pb-6 text-center">
+            <p className="text-[11px] font-bold tracking-[0.25em] text-blue-500 uppercase">
               Official Agreement
             </p>
-            <h3 className="font-display mt-1 text-2xl font-bold tracking-wide text-[#3b2338] sm:text-3xl">
+            <h3 className="font-display mt-1 text-2xl font-bold tracking-wide text-[#1b2d4b] sm:text-3xl">
               SUPI-OMMI RELATIONSHIP PETITION
             </h3>
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-xs font-medium text-[#7b5772]">
-              <span className="rounded-full bg-pink-50 px-3 py-1 ring-1 ring-pink-200/60">
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-xs font-medium text-[#4f6a8c]">
+              <span className="rounded-full bg-sky-50 px-3 py-1 ring-1 ring-sky-200/70">
                 Date: {todayDisplay}
               </span>
               <span
                 data-testid="petition-count-badge"
-                className="rounded-full bg-purple-50 px-3 py-1 font-semibold text-purple-700 ring-1 ring-purple-200/70"
+                className="rounded-full bg-indigo-50 px-3 py-1 font-semibold text-indigo-700 ring-1 ring-indigo-200/70"
               >
                 Total Petitions: {petitions.length} 💌
               </span>
@@ -199,9 +199,9 @@ export function VacationPetitions({
           {/* Numbered Petitions List */}
           <div className="my-6">
             {petitions.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-pink-200 bg-white/60 py-12 text-center">
-                <p className="text-2xl">💌</p>
-                <p className="mt-2 text-sm font-medium text-[#6f5067]">
+              <div className="rounded-2xl border border-dashed border-sky-200 bg-white/65 py-12 text-center">
+                <p className="text-2xl">🤍</p>
+                <p className="mt-2 text-sm font-medium text-[#4f6a8c]">
                   Our relationship petition list is clean and waiting for your first wish!
                 </p>
               </div>
@@ -212,7 +212,7 @@ export function VacationPetitions({
                   return (
                     <li
                       key={petition.id}
-                      className="group animate-fade-in rounded-2xl border border-pink-100/90 bg-white/80 px-4 py-3.5 shadow-sm transition hover:border-pink-200 hover:shadow-md"
+                      className="group animate-fade-in rounded-2xl border border-sky-100/90 bg-white/85 px-4 py-3.5 shadow-sm transition hover:border-sky-200 hover:shadow-md"
                     >
                       {isEditing ? (
                         <div className="space-y-2.5">
@@ -222,7 +222,7 @@ export function VacationPetitions({
                               value={editContent}
                               onChange={(e) => setEditContent(e.target.value)}
                               aria-label="Edit petition text"
-                              className="flex-1 rounded-xl border border-pink-300 bg-white px-3 py-2 text-sm text-[#3b2338] focus:ring-2 focus:ring-pink-200 focus:outline-none"
+                              className="flex-1 rounded-xl border border-sky-300 bg-white px-3 py-2 text-sm text-[#1b2d4b] focus:ring-2 focus:ring-sky-200 focus:outline-none"
                             />
                             <div className="flex gap-1.5">
                               <button
@@ -252,8 +252,8 @@ export function VacationPetitions({
                                 onClick={() => setEditEmoji(em)}
                                 className={`cursor-pointer rounded-full px-2 py-0.5 text-sm ${
                                   editEmoji === em
-                                    ? 'bg-pink-100 ring-2 ring-pink-300'
-                                    : 'opacity-70 hover:bg-pink-50'
+                                    ? 'bg-sky-100 ring-2 ring-sky-300'
+                                    : 'opacity-70 hover:bg-sky-50'
                                 }`}
                               >
                                 {em}
@@ -264,10 +264,10 @@ export function VacationPetitions({
                       ) : (
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-start gap-3">
-                            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-pink-100 to-purple-100 text-xs font-bold text-pink-700">
+                            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-100 to-indigo-100 text-xs font-bold text-blue-700">
                               {index + 1}
                             </span>
-                            <p className="text-sm leading-relaxed font-medium text-[#3b2338] sm:text-base">
+                            <p className="text-sm leading-relaxed font-medium text-[#1b2d4b] sm:text-base">
                               {petition.content}{' '}
                               <span className="ml-0.5 inline-block">
                                 {petition.emoji}
@@ -280,7 +280,7 @@ export function VacationPetitions({
                               type="button"
                               onClick={() => startEdit(petition)}
                               aria-label={`Edit petition ${index + 1}`}
-                              className="cursor-pointer rounded-xl p-1.5 text-pink-400 transition hover:bg-pink-50 hover:text-pink-700"
+                              className="cursor-pointer rounded-xl p-1.5 text-sky-400 transition hover:bg-sky-50 hover:text-blue-700"
                             >
                               <Pencil className="h-4 w-4" />
                             </button>
@@ -289,7 +289,7 @@ export function VacationPetitions({
                               onClick={() => void handleDelete(petition.id)}
                               disabled={deletingId === petition.id}
                               aria-label={`Delete petition ${index + 1}`}
-                              className="cursor-pointer rounded-xl p-1.5 text-pink-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+                              className="cursor-pointer rounded-xl p-1.5 text-sky-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -304,21 +304,21 @@ export function VacationPetitions({
           </div>
 
           {/* Document Signature Preview + Prominent PDF Download CTA */}
-          <div className="border-t border-pink-200/70 pt-6">
+          <div className="border-t border-sky-200/70 pt-6">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="rounded-2xl border border-pink-100 bg-white/70 px-4 py-3 text-center">
-                <p className="text-xs font-bold tracking-wider text-[#5b2849] uppercase">
+              <div className="rounded-2xl border border-sky-100 bg-white/75 px-4 py-3 text-center">
+                <p className="text-xs font-bold tracking-wider text-[#1b2d4b] uppercase">
                   OMMI&apos;S SIGNATURE
                 </p>
-                <p className="mt-2 font-display text-lg italic text-sky-700">
+                <p className="mt-2 font-display text-lg italic text-blue-700">
                   Signed with love 💙
                 </p>
               </div>
-              <div className="rounded-2xl border border-pink-100 bg-white/70 px-4 py-3 text-center">
-                <p className="text-xs font-bold tracking-wider text-[#5b2849] uppercase">
+              <div className="rounded-2xl border border-indigo-100 bg-white/75 px-4 py-3 text-center">
+                <p className="text-xs font-bold tracking-wider text-[#1b2d4b] uppercase">
                   SUPI&apos;S SIGNATURE
                 </p>
-                <p className="mt-2 font-display text-lg italic text-pink-700">
+                <p className="mt-2 font-display text-lg italic text-indigo-700">
                   Signed with wishes 🌸
                 </p>
               </div>
@@ -329,14 +329,14 @@ export function VacationPetitions({
                 type="button"
                 onClick={handleDownloadPdf}
                 disabled={generatingPdf || petitions.length === 0}
-                className="inline-flex cursor-pointer items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-rose-500 via-pink-500 to-purple-500 px-8 py-4 text-sm font-bold tracking-wide text-white shadow-xl shadow-pink-300/45 transition-all hover:scale-[1.02] hover:shadow-pink-400/55 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 sm:text-base"
+                className="inline-flex cursor-pointer items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 px-8 py-4 text-sm font-bold tracking-wide text-white shadow-xl shadow-sky-300/45 transition-all hover:scale-[1.02] hover:shadow-blue-400/55 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 sm:text-base"
               >
                 <FileDown className="h-5 w-5" />
                 {generatingPdf
                   ? 'Preparing Official PDF...'
                   : 'GENERATE OUR PETITION PDF 💌'}
               </button>
-              <p className="mt-2.5 text-xs text-[#8a6880]">
+              <p className="mt-2.5 text-xs text-[#526d8e]">
                 Downloads a formatted A4 PDF agreement with all {petitions.length}{' '}
                 petitions &amp; signature boxes.
               </p>
