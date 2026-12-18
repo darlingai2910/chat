@@ -1,10 +1,29 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import type { Memory, Message, Petition, RoomData, Sender } from '@/types';
 import { getRoomId } from './auth';
 import { getSupabaseServerClient, isSupabaseServerConfigured } from './supabase-server';
+
+interface SqliteStatementLike {
+  run: (...params: unknown[]) => { changes?: number | bigint };
+  get: (...params: unknown[]) => unknown;
+  all: (...params: unknown[]) => unknown[];
+}
+
+interface SqliteDatabaseLike {
+  exec: (sql: string) => void;
+  prepare: (sql: string) => SqliteStatementLike;
+}
+
+interface JsonStore {
+  messages: Message[];
+  petitions: Petition[];
+  memories: Memory[];
+  lovePings: Array<{ id: string; room_id: string; sender: string; created_at: string }>;
+  seededRooms: Record<string, boolean>;
+}
 
 const SAMPLE_MESSAGES: Array<{ sender: Sender; content: string; mood: string; offsetMinutes: number }> = [
   {
@@ -56,16 +75,39 @@ const SAMPLE_MEMORIES: Array<{ title: string; note: string; memory_date: string;
   },
 ];
 
-const globalForSqlite = globalThis as unknown as {
-  __supiOmmiSqlite?: DatabaseSync;
+const globalForStore = globalThis as unknown as {
+  __supiOmmiSqlite?: SqliteDatabaseLike | null;
+  __supiOmmiJsonStore?: JsonStore;
 };
 
-function getSqliteDb(): DatabaseSync {
-  if (!globalForSqlite.__supiOmmiSqlite) {
-    const dataDir = path.join(process.cwd(), 'data');
+function getWritableDataDir(): string {
+  if (process.env.VERCEL === '1') {
+    return path.join(os.tmpdir(), 'supi-ommi-data');
+  }
+  return path.join(process.cwd(), 'data');
+}
+
+function getSqliteDb(): SqliteDatabaseLike | null {
+  if (globalForStore.__supiOmmiSqlite !== undefined) {
+    return globalForStore.__supiOmmiSqlite;
+  }
+
+  try {
+    const getBuiltin = (process as unknown as { getBuiltinModule?: (id: string) => unknown })
+      .getBuiltinModule;
+    const sqliteMod = getBuiltin?.('node:sqlite') as
+      | { DatabaseSync?: new (file: string) => SqliteDatabaseLike }
+      | undefined;
+
+    if (!sqliteMod?.DatabaseSync) {
+      globalForStore.__supiOmmiSqlite = null;
+      return null;
+    }
+
+    const dataDir = getWritableDataDir();
     fs.mkdirSync(dataDir, { recursive: true });
     const dbPath = path.join(dataDir, 'supi-ommi.db');
-    const db = new DatabaseSync(dbPath);
+    const db = new sqliteMod.DatabaseSync(dbPath);
     db.exec(`
       PRAGMA journal_mode = WAL;
 
@@ -112,9 +154,51 @@ function getSqliteDb(): DatabaseSync {
         updated_at TEXT NOT NULL
       );
     `);
-    globalForSqlite.__supiOmmiSqlite = db;
+    globalForStore.__supiOmmiSqlite = db;
+    return db;
+  } catch {
+    globalForStore.__supiOmmiSqlite = null;
+    return null;
   }
-  return globalForSqlite.__supiOmmiSqlite;
+}
+
+function getJsonStorePath(): string {
+  return path.join(getWritableDataDir(), 'supi-ommi.json');
+}
+
+function getJsonStore(): JsonStore {
+  if (!globalForStore.__supiOmmiJsonStore) {
+    const filePath = getJsonStorePath();
+    try {
+      if (fs.existsSync(filePath)) {
+        globalForStore.__supiOmmiJsonStore = JSON.parse(
+          fs.readFileSync(filePath, 'utf8')
+        ) as JsonStore;
+      }
+    } catch {
+      // fall through to fresh store
+    }
+    if (!globalForStore.__supiOmmiJsonStore) {
+      globalForStore.__supiOmmiJsonStore = {
+        messages: [],
+        petitions: [],
+        memories: [],
+        lovePings: [],
+        seededRooms: {},
+      };
+    }
+  }
+  return globalForStore.__supiOmmiJsonStore;
+}
+
+function saveJsonStore(store: JsonStore): void {
+  try {
+    const dataDir = getWritableDataDir();
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.writeFileSync(getJsonStorePath(), JSON.stringify(store, null, 2), 'utf8');
+  } catch {
+    // ignore read-only errors; in-memory store stays updated
+  }
 }
 
 async function ensureSeeded(roomId: string): Promise<void> {
@@ -195,13 +279,75 @@ async function ensureSeeded(roomId: string): Promise<void> {
   }
 
   const db = getSqliteDb();
+  const now = Date.now();
+
+  if (!db) {
+    const store = getJsonStore();
+    if (store.seededRooms[roomId]) return;
+    store.seededRooms[roomId] = true;
+
+    if (!store.messages.some((m) => m.room_id === roomId)) {
+      for (const m of SAMPLE_MESSAGES) {
+        store.messages.push({
+          id: crypto.randomUUID(),
+          room_id: roomId,
+          sender: m.sender,
+          content: m.content,
+          mood: m.mood,
+          created_at: new Date(now - m.offsetMinutes * 60_000).toISOString(),
+        });
+      }
+    }
+
+    if (!store.petitions.some((p) => p.room_id === roomId)) {
+      SAMPLE_PETITIONS.forEach((p, idx) => {
+        const ts = new Date(now + idx * 1000).toISOString();
+        store.petitions.push({
+          id: crypto.randomUUID(),
+          room_id: roomId,
+          content: p.content,
+          emoji: p.emoji,
+          sort_order: idx + 1,
+          created_by: 'supi',
+          created_at: ts,
+          updated_at: ts,
+        });
+      });
+    }
+
+    if (!store.memories.some((mem) => mem.room_id === roomId)) {
+      SAMPLE_MEMORIES.forEach((mem, idx) => {
+        store.memories.push({
+          id: crypto.randomUUID(),
+          room_id: roomId,
+          title: mem.title,
+          note: mem.note,
+          memory_date: mem.memory_date,
+          emoji: mem.emoji,
+          created_at: new Date(now - (SAMPLE_MEMORIES.length - idx) * 5000).toISOString(),
+        });
+      });
+    }
+
+    if (!store.lovePings.some((l) => l.room_id === roomId)) {
+      store.lovePings.push({
+        id: crypto.randomUUID(),
+        room_id: roomId,
+        sender: 'us',
+        created_at: new Date(now).toISOString(),
+      });
+    }
+
+    saveJsonStore(store);
+    return;
+  }
+
   const metaRow = db
     .prepare('SELECT seeded FROM room_meta WHERE room_id = ?')
     .get(roomId) as { seeded: number } | undefined;
 
   if (metaRow?.seeded === 1) return;
 
-  const now = Date.now();
   db.prepare(
     'INSERT OR REPLACE INTO room_meta (room_id, seeded, updated_at) VALUES (?, 1, ?)'
   ).run(roomId, new Date(now).toISOString());
@@ -326,6 +472,24 @@ export async function getRoomData(): Promise<RoomData> {
   }
 
   const db = getSqliteDb();
+  if (!db) {
+    const store = getJsonStore();
+    return {
+      messages: store.messages
+        .filter((m) => m.room_id === roomId)
+        .sort((a, b) => a.created_at.localeCompare(b.created_at)),
+      petitions: store.petitions
+        .filter((p) => p.room_id === roomId)
+        .sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at)),
+      memories: store.memories
+        .filter((m) => m.room_id === roomId)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at)),
+      loveCount: store.lovePings.filter((l) => l.room_id === roomId).length,
+      storageMode: 'sqlite',
+      roomId,
+    };
+  }
+
   const messages = (
     db
       .prepare('SELECT * FROM messages WHERE room_id = ? ORDER BY created_at ASC')
@@ -386,7 +550,6 @@ export async function createMessage(input: {
     return data as Message;
   }
 
-  const db = getSqliteDb();
   const item: Message = {
     id: crypto.randomUUID(),
     room_id: roomId,
@@ -395,6 +558,15 @@ export async function createMessage(input: {
     mood,
     created_at: new Date().toISOString(),
   };
+
+  const db = getSqliteDb();
+  if (!db) {
+    const store = getJsonStore();
+    store.messages.push(item);
+    saveJsonStore(store);
+    return item;
+  }
+
   db.prepare(
     'INSERT INTO messages (id, room_id, sender, content, mood, created_at) VALUES (?, ?, ?, ?, ?, ?)'
   ).run(item.id, item.room_id, item.sender, item.content, item.mood, item.created_at);
@@ -415,6 +587,17 @@ export async function deleteMessage(id: string): Promise<boolean> {
   }
 
   const db = getSqliteDb();
+  if (!db) {
+    const store = getJsonStore();
+    const before = store.messages.length;
+    store.messages = store.messages.filter((m) => !(m.id === id && m.room_id === roomId));
+    if (store.messages.length !== before) {
+      saveJsonStore(store);
+      return true;
+    }
+    return false;
+  }
+
   const res = db
     .prepare('DELETE FROM messages WHERE id = ? AND room_id = ?')
     .run(id, roomId);
@@ -459,6 +642,27 @@ export async function createPetition(input: {
   }
 
   const db = getSqliteDb();
+  if (!db) {
+    const store = getJsonStore();
+    const maxOrder = store.petitions
+      .filter((p) => p.room_id === roomId)
+      .reduce((acc, p) => Math.max(acc, p.sort_order), 0);
+    const now = new Date().toISOString();
+    const item: Petition = {
+      id: crypto.randomUUID(),
+      room_id: roomId,
+      content,
+      emoji,
+      sort_order: maxOrder + 1,
+      created_by: createdBy,
+      created_at: now,
+      updated_at: now,
+    };
+    store.petitions.push(item);
+    saveJsonStore(store);
+    return item;
+  }
+
   const maxRow = db
     .prepare('SELECT COALESCE(MAX(sort_order), 0) as maxOrder FROM petitions WHERE room_id = ?')
     .get(roomId) as { maxOrder: number };
@@ -518,6 +722,23 @@ export async function updatePetition(input: {
   }
 
   const db = getSqliteDb();
+  if (!db) {
+    const store = getJsonStore();
+    const idx = store.petitions.findIndex(
+      (p) => p.id === input.id && p.room_id === roomId
+    );
+    if (idx === -1) return null;
+    const updated: Petition = {
+      ...store.petitions[idx],
+      content,
+      emoji: input.emoji?.trim() || store.petitions[idx].emoji,
+      updated_at: updatedAt,
+    };
+    store.petitions[idx] = updated;
+    saveJsonStore(store);
+    return updated;
+  }
+
   const existing = db
     .prepare('SELECT * FROM petitions WHERE id = ? AND room_id = ?')
     .get(input.id, roomId) as Record<string, unknown> | undefined;
@@ -551,6 +772,17 @@ export async function deletePetition(id: string): Promise<boolean> {
   }
 
   const db = getSqliteDb();
+  if (!db) {
+    const store = getJsonStore();
+    const before = store.petitions.length;
+    store.petitions = store.petitions.filter((p) => !(p.id === id && p.room_id === roomId));
+    if (store.petitions.length !== before) {
+      saveJsonStore(store);
+      return true;
+    }
+    return false;
+  }
+
   const res = db
     .prepare('DELETE FROM petitions WHERE id = ? AND room_id = ?')
     .run(id, roomId);
@@ -589,7 +821,6 @@ export async function createMemory(input: {
     return data as Memory;
   }
 
-  const db = getSqliteDb();
   const item: Memory = {
     id: crypto.randomUUID(),
     room_id: roomId,
@@ -599,6 +830,15 @@ export async function createMemory(input: {
     emoji,
     created_at: new Date().toISOString(),
   };
+
+  const db = getSqliteDb();
+  if (!db) {
+    const store = getJsonStore();
+    store.memories.push(item);
+    saveJsonStore(store);
+    return item;
+  }
+
   db.prepare(
     'INSERT INTO memories (id, room_id, title, note, memory_date, emoji, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
   ).run(
@@ -627,6 +867,17 @@ export async function deleteMemory(id: string): Promise<boolean> {
   }
 
   const db = getSqliteDb();
+  if (!db) {
+    const store = getJsonStore();
+    const before = store.memories.length;
+    store.memories = store.memories.filter((m) => !(m.id === id && m.room_id === roomId));
+    if (store.memories.length !== before) {
+      saveJsonStore(store);
+      return true;
+    }
+    return false;
+  }
+
   const res = db
     .prepare('DELETE FROM memories WHERE id = ? AND room_id = ?')
     .run(id, roomId);
@@ -652,6 +903,18 @@ export async function incrementLovePing(sender: Sender | 'us' = 'us'): Promise<n
   }
 
   const db = getSqliteDb();
+  if (!db) {
+    const store = getJsonStore();
+    store.lovePings.push({
+      id: crypto.randomUUID(),
+      room_id: roomId,
+      sender,
+      created_at: new Date().toISOString(),
+    });
+    saveJsonStore(store);
+    return store.lovePings.filter((l) => l.room_id === roomId).length;
+  }
+
   db.prepare(
     'INSERT INTO love_pings (id, room_id, sender, created_at) VALUES (?, ?, ?, ?)'
   ).run(crypto.randomUUID(), roomId, sender, new Date().toISOString());
