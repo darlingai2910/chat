@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { neon } from '@neondatabase/serverless';
+import { Redis } from '@upstash/redis';
 import type { Memory, Message, Petition, RoomData, Sender } from '@/types';
 import { getRoomId } from './auth';
 import { getSupabaseServerClient, isSupabaseServerConfigured } from './supabase-server';
@@ -27,7 +29,136 @@ interface JsonStore {
 const globalForStore = globalThis as unknown as {
   __supiOmmiSqlite?: SqliteDatabaseLike | null;
   __supiOmmiJsonStore?: JsonStore;
+  __supiOmmiPgReady?: boolean;
+  __supiOmmiRedis?: Redis;
 };
+
+/* ---------------- Neon / Postgres Support ---------------- */
+
+function getPostgresUrl(): string | undefined {
+  return (
+    process.env.DATABASE_URL?.trim() ||
+    process.env.POSTGRES_URL?.trim() ||
+    undefined
+  );
+}
+
+function isPostgresConfigured(): boolean {
+  return Boolean(getPostgresUrl());
+}
+
+async function getPgSql() {
+  const url = getPostgresUrl();
+  if (!url) throw new Error('Postgres URL not configured.');
+  const sql = neon(url);
+
+  if (!globalForStore.__supiOmmiPgReady) {
+    await sql`
+      CREATE TABLE IF NOT EXISTS messages (
+        id TEXT PRIMARY KEY,
+        room_id TEXT NOT NULL,
+        sender TEXT NOT NULL,
+        content TEXT NOT NULL,
+        mood TEXT NOT NULL DEFAULT '💗',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await sql`
+      CREATE INDEX IF NOT EXISTS messages_room_created_idx
+      ON messages (room_id, created_at ASC)
+    `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS petitions (
+        id TEXT PRIMARY KEY,
+        room_id TEXT NOT NULL,
+        content TEXT NOT NULL,
+        emoji TEXT NOT NULL DEFAULT '💌',
+        sort_order INTEGER NOT NULL DEFAULT 1,
+        created_by TEXT NOT NULL DEFAULT 'supi',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS memories (
+        id TEXT PRIMARY KEY,
+        room_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        note TEXT NOT NULL,
+        memory_date TEXT NOT NULL,
+        emoji TEXT NOT NULL DEFAULT '🌷',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS love_pings (
+        id TEXT PRIMARY KEY,
+        room_id TEXT NOT NULL,
+        sender TEXT NOT NULL DEFAULT 'us',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    globalForStore.__supiOmmiPgReady = true;
+  }
+
+  return sql;
+}
+
+/* ---------------- Upstash Redis / Vercel KV Support ---------------- */
+
+function getRedisCreds(): { url: string; token: string } | null {
+  const url =
+    process.env.UPSTASH_REDIS_REST_URL?.trim() ||
+    process.env.KV_REST_API_URL?.trim();
+  const token =
+    process.env.UPSTASH_REDIS_REST_TOKEN?.trim() ||
+    process.env.KV_REST_API_TOKEN?.trim();
+  if (!url || !token) return null;
+  return { url, token };
+}
+
+function isRedisConfigured(): boolean {
+  return Boolean(getRedisCreds());
+}
+
+function getRedisClient(): Redis {
+  if (!globalForStore.__supiOmmiRedis) {
+    const creds = getRedisCreds();
+    if (!creds) throw new Error('Redis credentials not configured.');
+    globalForStore.__supiOmmiRedis = new Redis({
+      url: creds.url,
+      token: creds.token,
+    });
+  }
+  return globalForStore.__supiOmmiRedis;
+}
+
+function redisKeys(roomId: string) {
+  const prefix = `supi_ommi:${roomId}`;
+  return {
+    messages: `${prefix}:messages`,
+    petitions: `${prefix}:petitions`,
+    memories: `${prefix}:memories`,
+    loveCount: `${prefix}:love_count`,
+  };
+}
+
+async function redisReadArray<T>(key: string): Promise<T[]> {
+  const redis = getRedisClient();
+  const raw = await redis.get<unknown>(key);
+  if (Array.isArray(raw)) return raw as T[];
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+/* ---------------- Local SQLite / JSON Fallback ---------------- */
 
 function getWritableDataDir(): string {
   if (process.env.VERCEL === '1') {
@@ -96,12 +227,6 @@ function getSqliteDb(): SqliteDatabaseLike | null {
         sender TEXT NOT NULL DEFAULT 'us',
         created_at TEXT NOT NULL
       );
-
-      CREATE TABLE IF NOT EXISTS room_meta (
-        room_id TEXT PRIMARY KEY,
-        seeded INTEGER NOT NULL DEFAULT 0,
-        updated_at TEXT NOT NULL
-      );
     `);
     globalForStore.__supiOmmiSqlite = db;
     return db;
@@ -125,7 +250,7 @@ function getJsonStore(): JsonStore {
         ) as JsonStore;
       }
     } catch {
-      // fall through to fresh store
+      // fall through
     }
     if (!globalForStore.__supiOmmiJsonStore) {
       globalForStore.__supiOmmiJsonStore = {
@@ -145,14 +270,11 @@ function saveJsonStore(store: JsonStore): void {
     fs.mkdirSync(dataDir, { recursive: true });
     fs.writeFileSync(getJsonStorePath(), JSON.stringify(store, null, 2), 'utf8');
   } catch {
-    // ignore read-only errors; in-memory store stays updated
+    // in-memory store stays updated
   }
 }
 
-async function ensureSeeded(_roomId: string): Promise<void> {
-  // Start clean with zero pre-populated chats, petitions, or memories.
-  return;
-}
+/* ---------------- Public Room Operations ---------------- */
 
 async function fetchAllSupabaseMessages(roomId: string): Promise<Message[]> {
   const supabase = getSupabaseServerClient();
@@ -180,7 +302,6 @@ async function fetchAllSupabaseMessages(roomId: string): Promise<Message[]> {
 
 export async function getRoomData(): Promise<RoomData> {
   const roomId = getRoomId();
-  await ensureSeeded(roomId);
 
   if (isSupabaseServerConfigured()) {
     const supabase = getSupabaseServerClient();
@@ -218,8 +339,64 @@ export async function getRoomData(): Promise<RoomData> {
     };
   }
 
-  const localRealtimeMode = process.env.VERCEL === '1' ? 'poll' : 'sse';
-  const db = getSqliteDb();
+  if (isPostgresConfigured()) {
+    const sql = await getPgSql();
+    const [msgRows, petRows, memRows, loveRows] = await Promise.all([
+      sql`SELECT id, room_id, sender, content, mood, created_at FROM messages WHERE room_id = ${roomId} ORDER BY created_at ASC`,
+      sql`SELECT id, room_id, content, emoji, sort_order, created_by, created_at, updated_at FROM petitions WHERE room_id = ${roomId} ORDER BY sort_order ASC, created_at ASC`,
+      sql`SELECT id, room_id, title, note, memory_date, emoji, created_at FROM memories WHERE room_id = ${roomId} ORDER BY created_at DESC`,
+      sql`SELECT COUNT(*)::int AS c FROM love_pings WHERE room_id = ${roomId}`,
+    ]);
+
+    return {
+      messages: msgRows.map((r) => ({
+        ...(r as Record<string, unknown>),
+        created_at: new Date(String(r.created_at)).toISOString(),
+      })) as unknown as Message[],
+      petitions: petRows.map((r) => ({
+        ...(r as Record<string, unknown>),
+        created_at: new Date(String(r.created_at)).toISOString(),
+        updated_at: new Date(String(r.updated_at)).toISOString(),
+      })) as unknown as Petition[],
+      memories: memRows.map((r) => ({
+        ...(r as Record<string, unknown>),
+        created_at: new Date(String(r.created_at)).toISOString(),
+      })) as unknown as Memory[],
+      loveCount: Number((loveRows[0] as { c?: number } | undefined)?.c ?? 0),
+      storageMode: 'postgres',
+      realtimeMode: process.env.VERCEL === '1' ? 'poll' : 'sse',
+      roomId,
+    };
+  }
+
+  if (isRedisConfigured()) {
+    const redis = getRedisClient();
+    const keys = redisKeys(roomId);
+    const [messages, petitions, memories, loveRaw] = await Promise.all([
+      redisReadArray<Message>(keys.messages),
+      redisReadArray<Petition>(keys.petitions),
+      redisReadArray<Memory>(keys.memories),
+      redis.get<number>(keys.loveCount),
+    ]);
+
+    return {
+      messages: messages.sort((a, b) => a.created_at.localeCompare(b.created_at)),
+      petitions: petitions.sort(
+        (a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at)
+      ),
+      memories: memories.sort((a, b) => b.created_at.localeCompare(a.created_at)),
+      loveCount: Number(loveRaw ?? 0),
+      storageMode: 'redis',
+      realtimeMode: process.env.VERCEL === '1' ? 'poll' : 'sse',
+      roomId,
+    };
+  }
+
+  const isVercel = process.env.VERCEL === '1';
+  const localRealtimeMode = isVercel ? 'poll' : 'sse';
+  const localStorageMode = isVercel ? 'ephemeral' : 'sqlite';
+
+  const db = isVercel ? null : getSqliteDb();
   if (!db) {
     const store = getJsonStore();
     return {
@@ -233,7 +410,7 @@ export async function getRoomData(): Promise<RoomData> {
         .filter((m) => m.room_id === roomId)
         .sort((a, b) => b.created_at.localeCompare(a.created_at)),
       loveCount: store.lovePings.filter((l) => l.room_id === roomId).length,
-      storageMode: 'sqlite',
+      storageMode: localStorageMode,
       realtimeMode: localRealtimeMode,
       roomId,
     };
@@ -268,7 +445,7 @@ export async function getRoomData(): Promise<RoomData> {
     petitions,
     memories,
     loveCount: loveRow.c,
-    storageMode: 'sqlite',
+    storageMode: localStorageMode,
     realtimeMode: localRealtimeMode,
     roomId,
   };
@@ -280,7 +457,6 @@ export async function createMessage(input: {
   mood?: string;
 }): Promise<Message> {
   const roomId = getRoomId();
-  await ensureSeeded(roomId);
   const content = input.content.trim();
   const mood = input.mood?.trim() || (input.sender === 'ommi' ? '💙' : '🌸');
 
@@ -309,7 +485,25 @@ export async function createMessage(input: {
     created_at: new Date().toISOString(),
   };
 
-  const db = getSqliteDb();
+  if (isPostgresConfigured()) {
+    const sql = await getPgSql();
+    await sql`
+      INSERT INTO messages (id, room_id, sender, content, mood, created_at)
+      VALUES (${item.id}, ${item.room_id}, ${item.sender}, ${item.content}, ${item.mood}, ${item.created_at})
+    `;
+    return item;
+  }
+
+  if (isRedisConfigured()) {
+    const redis = getRedisClient();
+    const keys = redisKeys(roomId);
+    const messages = await redisReadArray<Message>(keys.messages);
+    messages.push(item);
+    await redis.set(keys.messages, JSON.stringify(messages));
+    return item;
+  }
+
+  const db = process.env.VERCEL === '1' ? null : getSqliteDb();
   if (!db) {
     const store = getJsonStore();
     store.messages.push(item);
@@ -336,7 +530,25 @@ export async function deleteMessage(id: string): Promise<boolean> {
     return (count ?? 0) > 0;
   }
 
-  const db = getSqliteDb();
+  if (isPostgresConfigured()) {
+    const sql = await getPgSql();
+    const rows = await sql`
+      DELETE FROM messages WHERE id = ${id} AND room_id = ${roomId} RETURNING id
+    `;
+    return rows.length > 0;
+  }
+
+  if (isRedisConfigured()) {
+    const redis = getRedisClient();
+    const keys = redisKeys(roomId);
+    const messages = await redisReadArray<Message>(keys.messages);
+    const next = messages.filter((m) => m.id !== id);
+    if (next.length === messages.length) return false;
+    await redis.set(keys.messages, JSON.stringify(next));
+    return true;
+  }
+
+  const db = process.env.VERCEL === '1' ? null : getSqliteDb();
   if (!db) {
     const store = getJsonStore();
     const before = store.messages.length;
@@ -360,7 +572,6 @@ export async function createPetition(input: {
   createdBy?: Sender;
 }): Promise<Petition> {
   const roomId = getRoomId();
-  await ensureSeeded(roomId);
   const content = input.content.trim();
   const emoji = input.emoji?.trim() || '💌';
   const createdBy: Sender = input.createdBy === 'ommi' ? 'ommi' : 'supi';
@@ -391,7 +602,52 @@ export async function createPetition(input: {
     return data as Petition;
   }
 
-  const db = getSqliteDb();
+  if (isPostgresConfigured()) {
+    const sql = await getPgSql();
+    const maxRows = await sql`
+      SELECT COALESCE(MAX(sort_order), 0)::int AS max_order FROM petitions WHERE room_id = ${roomId}
+    `;
+    const nextOrder = Number((maxRows[0] as { max_order?: number } | undefined)?.max_order ?? 0) + 1;
+    const now = new Date().toISOString();
+    const item: Petition = {
+      id: crypto.randomUUID(),
+      room_id: roomId,
+      content,
+      emoji,
+      sort_order: nextOrder,
+      created_by: createdBy,
+      created_at: now,
+      updated_at: now,
+    };
+    await sql`
+      INSERT INTO petitions (id, room_id, content, emoji, sort_order, created_by, created_at, updated_at)
+      VALUES (${item.id}, ${item.room_id}, ${item.content}, ${item.emoji}, ${item.sort_order}, ${item.created_by}, ${item.created_at}, ${item.updated_at})
+    `;
+    return item;
+  }
+
+  if (isRedisConfigured()) {
+    const redis = getRedisClient();
+    const keys = redisKeys(roomId);
+    const petitions = await redisReadArray<Petition>(keys.petitions);
+    const maxOrder = petitions.reduce((acc, p) => Math.max(acc, p.sort_order), 0);
+    const now = new Date().toISOString();
+    const item: Petition = {
+      id: crypto.randomUUID(),
+      room_id: roomId,
+      content,
+      emoji,
+      sort_order: maxOrder + 1,
+      created_by: createdBy,
+      created_at: now,
+      updated_at: now,
+    };
+    petitions.push(item);
+    await redis.set(keys.petitions, JSON.stringify(petitions));
+    return item;
+  }
+
+  const db = process.env.VERCEL === '1' ? null : getSqliteDb();
   if (!db) {
     const store = getJsonStore();
     const maxOrder = store.petitions
@@ -471,7 +727,48 @@ export async function updatePetition(input: {
     return (data as Petition | null) ?? null;
   }
 
-  const db = getSqliteDb();
+  if (isPostgresConfigured()) {
+    const sql = await getPgSql();
+    const rows = input.emoji?.trim()
+      ? await sql`
+          UPDATE petitions
+          SET content = ${content}, emoji = ${input.emoji.trim()}, updated_at = ${updatedAt}
+          WHERE id = ${input.id} AND room_id = ${roomId}
+          RETURNING id, room_id, content, emoji, sort_order, created_by, created_at, updated_at
+        `
+      : await sql`
+          UPDATE petitions
+          SET content = ${content}, updated_at = ${updatedAt}
+          WHERE id = ${input.id} AND room_id = ${roomId}
+          RETURNING id, room_id, content, emoji, sort_order, created_by, created_at, updated_at
+        `;
+    if (rows.length === 0) return null;
+    const r = rows[0] as Record<string, unknown>;
+    return {
+      ...r,
+      created_at: new Date(String(r.created_at)).toISOString(),
+      updated_at: new Date(String(r.updated_at)).toISOString(),
+    } as unknown as Petition;
+  }
+
+  if (isRedisConfigured()) {
+    const redis = getRedisClient();
+    const keys = redisKeys(roomId);
+    const petitions = await redisReadArray<Petition>(keys.petitions);
+    const idx = petitions.findIndex((p) => p.id === input.id);
+    if (idx === -1) return null;
+    const updated: Petition = {
+      ...petitions[idx],
+      content,
+      emoji: input.emoji?.trim() || petitions[idx].emoji,
+      updated_at: updatedAt,
+    };
+    petitions[idx] = updated;
+    await redis.set(keys.petitions, JSON.stringify(petitions));
+    return updated;
+  }
+
+  const db = process.env.VERCEL === '1' ? null : getSqliteDb();
   if (!db) {
     const store = getJsonStore();
     const idx = store.petitions.findIndex(
@@ -521,7 +818,25 @@ export async function deletePetition(id: string): Promise<boolean> {
     return (count ?? 0) > 0;
   }
 
-  const db = getSqliteDb();
+  if (isPostgresConfigured()) {
+    const sql = await getPgSql();
+    const rows = await sql`
+      DELETE FROM petitions WHERE id = ${id} AND room_id = ${roomId} RETURNING id
+    `;
+    return rows.length > 0;
+  }
+
+  if (isRedisConfigured()) {
+    const redis = getRedisClient();
+    const keys = redisKeys(roomId);
+    const petitions = await redisReadArray<Petition>(keys.petitions);
+    const next = petitions.filter((p) => p.id !== id);
+    if (next.length === petitions.length) return false;
+    await redis.set(keys.petitions, JSON.stringify(next));
+    return true;
+  }
+
+  const db = process.env.VERCEL === '1' ? null : getSqliteDb();
   if (!db) {
     const store = getJsonStore();
     const before = store.petitions.length;
@@ -546,7 +861,6 @@ export async function createMemory(input: {
   emoji?: string;
 }): Promise<Memory> {
   const roomId = getRoomId();
-  await ensureSeeded(roomId);
   const title = input.title.trim();
   const note = input.note.trim();
   const memoryDate =
@@ -581,7 +895,25 @@ export async function createMemory(input: {
     created_at: new Date().toISOString(),
   };
 
-  const db = getSqliteDb();
+  if (isPostgresConfigured()) {
+    const sql = await getPgSql();
+    await sql`
+      INSERT INTO memories (id, room_id, title, note, memory_date, emoji, created_at)
+      VALUES (${item.id}, ${item.room_id}, ${item.title}, ${item.note}, ${item.memory_date}, ${item.emoji}, ${item.created_at})
+    `;
+    return item;
+  }
+
+  if (isRedisConfigured()) {
+    const redis = getRedisClient();
+    const keys = redisKeys(roomId);
+    const memories = await redisReadArray<Memory>(keys.memories);
+    memories.push(item);
+    await redis.set(keys.memories, JSON.stringify(memories));
+    return item;
+  }
+
+  const db = process.env.VERCEL === '1' ? null : getSqliteDb();
   if (!db) {
     const store = getJsonStore();
     store.memories.push(item);
@@ -616,7 +948,25 @@ export async function deleteMemory(id: string): Promise<boolean> {
     return (count ?? 0) > 0;
   }
 
-  const db = getSqliteDb();
+  if (isPostgresConfigured()) {
+    const sql = await getPgSql();
+    const rows = await sql`
+      DELETE FROM memories WHERE id = ${id} AND room_id = ${roomId} RETURNING id
+    `;
+    return rows.length > 0;
+  }
+
+  if (isRedisConfigured()) {
+    const redis = getRedisClient();
+    const keys = redisKeys(roomId);
+    const memories = await redisReadArray<Memory>(keys.memories);
+    const next = memories.filter((m) => m.id !== id);
+    if (next.length === memories.length) return false;
+    await redis.set(keys.memories, JSON.stringify(next));
+    return true;
+  }
+
+  const db = process.env.VERCEL === '1' ? null : getSqliteDb();
   if (!db) {
     const store = getJsonStore();
     const before = store.memories.length;
@@ -636,7 +986,6 @@ export async function deleteMemory(id: string): Promise<boolean> {
 
 export async function incrementLovePing(sender: Sender | 'us' = 'us'): Promise<number> {
   const roomId = getRoomId();
-  await ensureSeeded(roomId);
 
   if (isSupabaseServerConfigured()) {
     const supabase = getSupabaseServerClient();
@@ -652,7 +1001,25 @@ export async function incrementLovePing(sender: Sender | 'us' = 'us'): Promise<n
     return count ?? 1;
   }
 
-  const db = getSqliteDb();
+  if (isPostgresConfigured()) {
+    const sql = await getPgSql();
+    await sql`
+      INSERT INTO love_pings (id, room_id, sender, created_at)
+      VALUES (${crypto.randomUUID()}, ${roomId}, ${sender}, ${new Date().toISOString()})
+    `;
+    const rows = await sql`
+      SELECT COUNT(*)::int AS c FROM love_pings WHERE room_id = ${roomId}
+    `;
+    return Number((rows[0] as { c?: number } | undefined)?.c ?? 1);
+  }
+
+  if (isRedisConfigured()) {
+    const redis = getRedisClient();
+    const keys = redisKeys(roomId);
+    return await redis.incr(keys.loveCount);
+  }
+
+  const db = process.env.VERCEL === '1' ? null : getSqliteDb();
   if (!db) {
     const store = getJsonStore();
     store.lovePings.push({

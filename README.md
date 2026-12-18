@@ -32,16 +32,23 @@ Default local passcode (when `ROOM_PASSCODE` is unset): `supiommi`.
 
 Without Supabase env vars, the app automatically persists messages, petitions, memories, and love pings in `data/supi-ommi.db` using Node's built-in SQLite and streams real-time updates via Server-Sent Events (`/api/events`).
 
-## Connecting Supabase for Cross-Device Sync
+## Connecting Permanent Cloud Storage on Vercel (for Cross-Device & WhatsApp-Style History)
 
+Vercel serverless functions do not have a permanent local disk. To keep every message, relationship petition, and memory stored permanently across reloads, redeployments, and both devices, connect **any one** of these in **Vercel → Storage**:
+
+### Option 1: Upstash Redis or Neon Postgres (Zero Manual SQL!)
+1. Open your Vercel project → **Storage** → **Create Database** → choose **Upstash (Redis)** or **Neon (Postgres)** and connect it to the project.
+2. Redeploy. The app automatically detects `UPSTASH_REDIS_REST_URL` / `KV_REST_API_URL` or `DATABASE_URL` / `POSTGRES_URL` and initializes storage automatically.
+
+### Option 2: Supabase (Realtime WebSockets)
 1. Create a Supabase project and run [supabase/schema.sql](supabase/schema.sql) in the SQL Editor.
-2. Fill in `.env.local` (never expose `SUPABASE_SERVICE_ROLE_KEY` to the browser):
+2. Fill in `.env.local` or Vercel Environment Variables (never expose `SUPABASE_SERVICE_ROLE_KEY` to the browser):
    ```env
-   ROOM_PASSCODE=your-secret-passcode
+   ROOM_PASSCODE=supiommi1708
    SESSION_SECRET=a-long-random-32-char-secret
    ROOM_ID=supi-ommi-main
    NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
    SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
    ```
-3. Restart the server or deploy to Vercel with those environment variables configured.
+3. Restart the server or redeploy on Vercel.

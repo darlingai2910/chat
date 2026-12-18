@@ -10,7 +10,14 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { getSupabaseBrowserClient } from '@/lib/supabase-client';
-import type { Memory, Message, Petition, RoomData, Sender } from '@/types';
+import type {
+  Memory,
+  Message,
+  Petition,
+  RoomData,
+  Sender,
+  StorageMode,
+} from '@/types';
 import { ChatBoxes } from './ChatBoxes';
 import { FloatingHearts, type BurstHeart } from './FloatingHearts';
 import { MemoriesSection } from './MemoriesSection';
@@ -56,7 +63,7 @@ export function SupiOmmiApp({
   const [petitions, setPetitions] = useState<Petition[]>(initialData?.petitions ?? []);
   const [memories, setMemories] = useState<Memory[]>(initialData?.memories ?? []);
   const [loveCount, setLoveCount] = useState(initialData?.loveCount ?? 0);
-  const [storageMode, setStorageMode] = useState<'supabase' | 'sqlite'>(
+  const [storageMode, setStorageMode] = useState<StorageMode>(
     initialData?.storageMode ?? 'sqlite'
   );
   const [realtimeMode, setRealtimeMode] = useState<'supabase' | 'sse' | 'poll'>(
@@ -205,7 +212,7 @@ export function SupiOmmiApp({
         if (document.visibilityState === 'visible') {
           void fetchRoomData();
         }
-      }, 4000);
+      }, 2500);
     }
 
     const supabase = getSupabaseBrowserClient();
@@ -543,6 +550,18 @@ export function SupiOmmiApp({
 
       {/* Main Content */}
       <main className="relative z-10 mx-auto max-w-7xl space-y-16 px-4 pt-8 pb-16 sm:px-6 lg:px-8">
+        {storageMode === 'ephemeral' && (
+          <div
+            role="alert"
+            className="glass-card rounded-2xl border-amber-200 bg-amber-50/90 px-5 py-3.5 text-center text-xs font-medium text-amber-900 sm:text-sm"
+          >
+            Cloud database is not connected yet on Vercel — connect{' '}
+            <strong>Upstash Redis</strong>, <strong>Neon Postgres</strong>, or{' '}
+            <strong>Supabase</strong> in <strong>Vercel → Storage</strong> and
+            redeploy so all chats &amp; petitions stay permanently saved across
+            reloads and devices.
+          </div>
+        )}
         {/* Hero Welcome Banner */}
         <header className="glass-card animate-fade-in relative overflow-hidden rounded-[32px] px-6 py-10 text-center sm:px-10 sm:py-12">
           <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-pink-100 via-rose-100 to-purple-100 px-4 py-1.5 text-xs font-bold tracking-wider text-pink-700 uppercase">

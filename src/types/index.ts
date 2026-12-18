@@ -30,12 +30,14 @@ export interface Memory {
   created_at: string;
 }
 
+export type StorageMode = 'supabase' | 'postgres' | 'redis' | 'sqlite' | 'ephemeral';
+
 export interface RoomData {
   messages: Message[];
   petitions: Petition[];
   memories: Memory[];
   loveCount: number;
-  storageMode: 'supabase' | 'sqlite';
+  storageMode: StorageMode;
   realtimeMode: 'supabase' | 'sse' | 'poll';
   roomId: string;
 }
