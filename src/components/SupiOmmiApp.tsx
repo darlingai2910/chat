@@ -80,6 +80,8 @@ export function SupiOmmiApp({
   const burstIdRef = useRef(1);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isFetchingRef = useRef(false);
+  const pollFailuresRef = useRef(0);
 
   const notify = useCallback((kind: 'success' | 'error', text: string) => {
     const id = Date.now();
@@ -110,44 +112,57 @@ export function SupiOmmiApp({
     }, 2400);
   }, []);
 
-  const fetchRoomData = useCallback(async () => {
-    try {
-      const res = await fetchWithTimeout('/api/room', { cache: 'no-store' }, 10000);
-      if (res.status === 401) {
-        setAuthenticated(false);
-        return;
+  const fetchRoomData = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (isFetchingRef.current) return;
+      isFetchingRef.current = true;
+      try {
+        const res = await fetchWithTimeout('/api/room', { cache: 'no-store' }, 15000);
+        if (res.status === 401) {
+          setAuthenticated(false);
+          return;
+        }
+        if (!res.ok) {
+          const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+          throw new Error(errBody.error || `Failed to load room (${res.status})`);
+        }
+        const data = (await res.json()) as RoomData;
+        pollFailuresRef.current = 0;
+        setMessages((prev) => {
+          const pending = prev.filter((m) => m.id.startsWith('temp-'));
+          if (pending.length === 0) return data.messages;
+          const serverKeys = new Set(
+            data.messages.map((m) => `${m.sender}:${m.content}`)
+          );
+          const stillPending = pending.filter(
+            (p) => !serverKeys.has(`${p.sender}:${p.content}`)
+          );
+          return [...data.messages, ...stillPending];
+        });
+        setPetitions(data.petitions);
+        setMemories(data.memories);
+        setLoveCount(data.loveCount);
+        setStorageMode(data.storageMode);
+        setRealtimeMode(data.realtimeMode);
+        setRoomId(data.roomId);
+      } catch (err) {
+        console.error(err);
+        pollFailuresRef.current += 1;
+        if (!options?.silent || pollFailuresRef.current >= 3) {
+          notify('error', 'Could not refresh our room data.');
+        }
+      } finally {
+        isFetchingRef.current = false;
+        setLoading(false);
       }
-      if (!res.ok) throw new Error('Failed to load room');
-      const data = (await res.json()) as RoomData;
-      setMessages((prev) => {
-        const pending = prev.filter((m) => m.id.startsWith('temp-'));
-        if (pending.length === 0) return data.messages;
-        const serverKeys = new Set(
-          data.messages.map((m) => `${m.sender}:${m.content}`)
-        );
-        const stillPending = pending.filter(
-          (p) => !serverKeys.has(`${p.sender}:${p.content}`)
-        );
-        return [...data.messages, ...stillPending];
-      });
-      setPetitions(data.petitions);
-      setMemories(data.memories);
-      setLoveCount(data.loveCount);
-      setStorageMode(data.storageMode);
-      setRealtimeMode(data.realtimeMode);
-      setRoomId(data.roomId);
-    } catch (err) {
-      console.error(err);
-      notify('error', 'Could not refresh our room data.');
-    } finally {
-      setLoading(false);
-    }
-  }, [notify]);
+    },
+    [notify]
+  );
 
   const scheduleRoomRefresh = useCallback(() => {
     if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
     refreshTimerRef.current = setTimeout(() => {
-      void fetchRoomData();
+      void fetchRoomData({ silent: true });
     }, 150);
   }, [fetchRoomData]);
 
@@ -210,7 +225,7 @@ export function SupiOmmiApp({
     if (realtimeMode === 'poll') {
       pollTimer = setInterval(() => {
         if (document.visibilityState === 'visible') {
-          void fetchRoomData();
+          void fetchRoomData({ silent: true });
         }
       }, 2500);
     }

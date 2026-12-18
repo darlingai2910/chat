@@ -30,6 +30,7 @@ const globalForStore = globalThis as unknown as {
   __supiOmmiSqlite?: SqliteDatabaseLike | null;
   __supiOmmiJsonStore?: JsonStore;
   __supiOmmiPgReady?: boolean;
+  __supiOmmiPgInitPromise?: Promise<void>;
   __supiOmmiRedis?: Redis;
 };
 
@@ -53,52 +54,62 @@ async function getPgSql() {
   const sql = neon(url);
 
   if (!globalForStore.__supiOmmiPgReady) {
-    await sql`
-      CREATE TABLE IF NOT EXISTS messages (
-        id TEXT PRIMARY KEY,
-        room_id TEXT NOT NULL,
-        sender TEXT NOT NULL,
-        content TEXT NOT NULL,
-        mood TEXT NOT NULL DEFAULT '💗',
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `;
-    await sql`
-      CREATE INDEX IF NOT EXISTS messages_room_created_idx
-      ON messages (room_id, created_at ASC)
-    `;
-    await sql`
-      CREATE TABLE IF NOT EXISTS petitions (
-        id TEXT PRIMARY KEY,
-        room_id TEXT NOT NULL,
-        content TEXT NOT NULL,
-        emoji TEXT NOT NULL DEFAULT '💌',
-        sort_order INTEGER NOT NULL DEFAULT 1,
-        created_by TEXT NOT NULL DEFAULT 'supi',
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `;
-    await sql`
-      CREATE TABLE IF NOT EXISTS memories (
-        id TEXT PRIMARY KEY,
-        room_id TEXT NOT NULL,
-        title TEXT NOT NULL,
-        note TEXT NOT NULL,
-        memory_date TEXT NOT NULL,
-        emoji TEXT NOT NULL DEFAULT '🌷',
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `;
-    await sql`
-      CREATE TABLE IF NOT EXISTS love_pings (
-        id TEXT PRIMARY KEY,
-        room_id TEXT NOT NULL,
-        sender TEXT NOT NULL DEFAULT 'us',
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `;
-    globalForStore.__supiOmmiPgReady = true;
+    if (!globalForStore.__supiOmmiPgInitPromise) {
+      globalForStore.__supiOmmiPgInitPromise = (async () => {
+        await Promise.all([
+          sql`
+            CREATE TABLE IF NOT EXISTS messages (
+              id TEXT PRIMARY KEY,
+              room_id TEXT NOT NULL,
+              sender TEXT NOT NULL,
+              content TEXT NOT NULL,
+              mood TEXT NOT NULL DEFAULT '💗',
+              created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+          `,
+          sql`
+            CREATE TABLE IF NOT EXISTS petitions (
+              id TEXT PRIMARY KEY,
+              room_id TEXT NOT NULL,
+              content TEXT NOT NULL,
+              emoji TEXT NOT NULL DEFAULT '💌',
+              sort_order INTEGER NOT NULL DEFAULT 1,
+              created_by TEXT NOT NULL DEFAULT 'supi',
+              created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+              updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+          `,
+          sql`
+            CREATE TABLE IF NOT EXISTS memories (
+              id TEXT PRIMARY KEY,
+              room_id TEXT NOT NULL,
+              title TEXT NOT NULL,
+              note TEXT NOT NULL,
+              memory_date TEXT NOT NULL,
+              emoji TEXT NOT NULL DEFAULT '🌷',
+              created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+          `,
+          sql`
+            CREATE TABLE IF NOT EXISTS love_pings (
+              id TEXT PRIMARY KEY,
+              room_id TEXT NOT NULL,
+              sender TEXT NOT NULL DEFAULT 'us',
+              created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+          `,
+        ]);
+        await sql`
+          CREATE INDEX IF NOT EXISTS messages_room_created_idx
+          ON messages (room_id, created_at ASC)
+        `;
+        globalForStore.__supiOmmiPgReady = true;
+      })().catch((err) => {
+        globalForStore.__supiOmmiPgInitPromise = undefined;
+        throw err;
+      });
+    }
+    await globalForStore.__supiOmmiPgInitPromise;
   }
 
   return sql;
