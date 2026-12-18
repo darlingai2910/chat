@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 
 const COOKIE_NAME = 'supi_ommi_session';
-const DEFAULT_DEV_PASSCODE = 'supiommi';
+const DEFAULT_DEV_PASSCODE = 'supiommi1708';
 const DEFAULT_DEV_SECRET = 'supi-ommi-local-dev-secret-change-in-production-2026';
 
 export function getRoomId(): string {

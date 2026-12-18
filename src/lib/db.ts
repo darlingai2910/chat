@@ -154,18 +154,38 @@ async function ensureSeeded(_roomId: string): Promise<void> {
   return;
 }
 
+async function fetchAllSupabaseMessages(roomId: string): Promise<Message[]> {
+  const supabase = getSupabaseServerClient();
+  const pageSize = 1000;
+  const allMessages: Message[] = [];
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from('messages')
+      .select('*')
+      .eq('room_id', roomId)
+      .order('created_at', { ascending: true })
+      .range(from, from + pageSize - 1);
+
+    if (error) throw error;
+    const batch = (data ?? []) as Message[];
+    allMessages.push(...batch);
+    if (batch.length < pageSize) break;
+    from += pageSize;
+  }
+
+  return allMessages;
+}
+
 export async function getRoomData(): Promise<RoomData> {
   const roomId = getRoomId();
   await ensureSeeded(roomId);
 
   if (isSupabaseServerConfigured()) {
     const supabase = getSupabaseServerClient();
-    const [msgRes, petRes, memRes, loveRes] = await Promise.all([
-      supabase
-        .from('messages')
-        .select('*')
-        .eq('room_id', roomId)
-        .order('created_at', { ascending: true }),
+    const [allMessages, petRes, memRes, loveRes] = await Promise.all([
+      fetchAllSupabaseMessages(roomId),
       supabase
         .from('petitions')
         .select('*')
@@ -183,13 +203,12 @@ export async function getRoomData(): Promise<RoomData> {
         .eq('room_id', roomId),
     ]);
 
-    if (msgRes.error) throw msgRes.error;
     if (petRes.error) throw petRes.error;
     if (memRes.error) throw memRes.error;
     if (loveRes.error) throw loveRes.error;
 
     return {
-      messages: (msgRes.data ?? []) as Message[],
+      messages: allMessages,
       petitions: (petRes.data ?? []) as Petition[],
       memories: (memRes.data ?? []) as Memory[],
       loveCount: loveRes.count ?? 0,

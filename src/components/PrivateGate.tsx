@@ -8,10 +8,7 @@ interface PrivateGateProps {
   onUnlocked: () => void;
 }
 
-export function PrivateGate({
-  demoHintAvailable,
-  onUnlocked,
-}: PrivateGateProps) {
+export function PrivateGate({ onUnlocked }: PrivateGateProps) {
   const [passcode, setPasscode] = useState('');
   const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -116,13 +113,6 @@ export function PrivateGate({
           </button>
         </form>
 
-        {demoHintAvailable && (
-          <p className="mt-5 rounded-2xl bg-purple-50/80 px-3.5 py-2.5 text-xs text-purple-700">
-            Default local passcode: <code className="font-bold">supiommi</code>{' '}
-            (set <code className="font-semibold">ROOM_PASSCODE</code> in{' '}
-            <code>.env.local</code> for your own secret code).
-          </p>
-        )}
       </div>
     </div>
   );

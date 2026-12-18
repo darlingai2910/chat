@@ -1,13 +1,18 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Send, Sparkles, Trash2 } from 'lucide-react';
+import { Download, FileText, Send, Sparkles, Trash2 } from 'lucide-react';
+import {
+  generateConversationHtml,
+  generateConversationPdf,
+} from '@/lib/chat-export';
 import type { Message, Sender } from '@/types';
 
 interface ChatBoxesProps {
   messages: Message[];
   onSendMessage: (sender: Sender, content: string, mood: string) => Promise<boolean>;
   onDeleteMessage: (id: string) => Promise<void>;
+  onNotify: (kind: 'success' | 'error', text: string) => void;
 }
 
 const OMMI_MOODS = ['💙', '🧸', '✨', '🥹', '💌', '🫶'];
@@ -35,10 +40,44 @@ function formatDayLabel(iso: string): string {
   }
 }
 
+function formatDayKey(iso: string): string {
+  try {
+    const d = new Date(iso);
+    return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  } catch {
+    return iso;
+  }
+}
+
+function formatDateBanner(iso: string): string {
+  try {
+    const target = new Date(iso);
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+
+    if (formatDayKey(target.toISOString()) === formatDayKey(today.toISOString())) {
+      return 'Today';
+    }
+    if (formatDayKey(target.toISOString()) === formatDayKey(yesterday.toISOString())) {
+      return 'Yesterday';
+    }
+    return target.toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  } catch {
+    return '';
+  }
+}
+
 export function ChatBoxes({
   messages,
   onSendMessage,
   onDeleteMessage,
+  onNotify,
 }: ChatBoxesProps) {
   const [ommiText, setOmmiText] = useState('');
   const [ommiMood, setOmmiMood] = useState('💙');
@@ -49,6 +88,7 @@ export function ChatBoxes({
   const [supiSending, setSupiSending] = useState(false);
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const sharedScrollRef = useRef<HTMLDivElement | null>(null);
   const ommiScrollRef = useRef<HTMLDivElement | null>(null);
@@ -90,6 +130,37 @@ export function ChatBoxes({
     setDeletingId(id);
     await onDeleteMessage(id);
     setDeletingId(null);
+  };
+
+  const handleDownloadChatPdf = () => {
+    if (!messages.length) {
+      onNotify('error', 'Send at least one message before downloading the chat! 💌');
+      return;
+    }
+    setExportingPdf(true);
+    try {
+      generateConversationPdf(messages);
+      onNotify('success', 'Downloaded Our Little Conversation PDF from start to end! 📄💗');
+    } catch (err) {
+      console.error('Chat PDF export failed:', err);
+      onNotify('error', 'Could not export chat PDF. Please try again.');
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const handleDownloadChatHtml = () => {
+    if (!messages.length) {
+      onNotify('error', 'Send at least one message before downloading the chat page! 💌');
+      return;
+    }
+    try {
+      generateConversationHtml(messages);
+      onNotify('success', 'Downloaded Our Little Conversation page! 💌✨');
+    } catch (err) {
+      console.error('Chat HTML export failed:', err);
+      onNotify('error', 'Could not export chat page. Please try again.');
+    }
   };
 
   return (
@@ -158,9 +229,7 @@ export function ChatBoxes({
                     </button>
                   </div>
                   <div className="mt-1.5 flex items-center justify-between text-[11px] text-sky-600/80">
-                    <span>
-                      {msg.mood} Ommi
-                    </span>
+                    <span>{msg.mood} Ommi</span>
                     <span>
                       {formatDayLabel(msg.created_at)} · {formatTime(msg.created_at)}
                     </span>
@@ -253,49 +322,85 @@ export function ChatBoxes({
                 message from either corner!
               </div>
             ) : (
-              messages.map((msg) => {
+              messages.map((msg, idx) => {
                 const isOmmi = msg.sender === 'ommi';
+                const currentDay = formatDayKey(msg.created_at);
+                const prevDay =
+                  idx > 0 ? formatDayKey(messages[idx - 1].created_at) : '';
+                const showDateDivider = idx === 0 || currentDay !== prevDay;
+
                 return (
-                  <div
-                    key={msg.id}
-                    className={`animate-fade-in flex flex-col ${
-                      isOmmi ? 'items-start' : 'items-end'
-                    }`}
-                  >
+                  <React.Fragment key={msg.id}>
+                    {showDateDivider && (
+                      <div className="my-2 flex justify-center">
+                        <span className="rounded-full border border-pink-200/70 bg-white/90 px-3 py-0.5 text-[11px] font-semibold text-pink-700 shadow-xs">
+                          {formatDateBanner(msg.created_at)}
+                        </span>
+                      </div>
+                    )}
                     <div
-                      className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-sm ${
-                        isOmmi
-                          ? 'rounded-tl-sm border border-sky-200/70 bg-gradient-to-br from-sky-50 to-indigo-50/90 text-[#25324a]'
-                          : 'rounded-tr-sm border border-pink-200/70 bg-gradient-to-br from-pink-50 to-rose-100/80 text-[#4a2239]'
+                      className={`animate-fade-in flex flex-col ${
+                        isOmmi ? 'items-start' : 'items-end'
                       }`}
                     >
-                      <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold">
-                        <span className={isOmmi ? 'text-sky-700' : 'text-pink-700'}>
-                          {isOmmi ? 'Ommi 💙' : 'Supi 🌸'}
-                        </span>
-                        <span>{msg.mood}</span>
-                      </div>
-                      <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                        {msg.content}
-                      </p>
                       <div
-                        className={`mt-1 text-[10px] ${
-                          isOmmi ? 'text-sky-600/75' : 'text-pink-600/75'
+                        className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-sm ${
+                          isOmmi
+                            ? 'rounded-tl-sm border border-sky-200/70 bg-gradient-to-br from-sky-50 to-indigo-50/90 text-[#25324a]'
+                            : 'rounded-tr-sm border border-pink-200/70 bg-gradient-to-br from-pink-50 to-rose-100/80 text-[#4a2239]'
                         }`}
                       >
-                        {formatDayLabel(msg.created_at)} · {formatTime(msg.created_at)}
+                        <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold">
+                          <span className={isOmmi ? 'text-sky-700' : 'text-pink-700'}>
+                            {isOmmi ? 'Ommi 💙' : 'Supi 🌸'}
+                          </span>
+                          <span>{msg.mood}</span>
+                        </div>
+                        <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                          {msg.content}
+                        </p>
+                        <div
+                          className={`mt-1 text-[10px] ${
+                            isOmmi ? 'text-sky-600/75' : 'text-pink-600/75'
+                          }`}
+                        >
+                          {formatDayLabel(msg.created_at)} · {formatTime(msg.created_at)}
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  </React.Fragment>
                 );
               })
             )}
           </div>
 
-          <div className="mt-3 flex items-center justify-between rounded-2xl bg-white/75 px-3.5 py-2 text-[11px] font-medium text-[#7b5772]">
-            <span>← Ommi on the left</span>
-            <span>💗</span>
-            <span>Supi on the right →</span>
+          <div className="mt-3 space-y-2 border-t border-pink-100/80 pt-3">
+            <div className="flex items-center justify-between rounded-2xl bg-white/75 px-3.5 py-1.5 text-[11px] font-medium text-[#7b5772]">
+              <span>← Ommi on the left</span>
+              <span>💗</span>
+              <span>Supi on the right →</span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleDownloadChatPdf}
+                disabled={exportingPdf || messages.length === 0}
+                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 px-3 py-2 text-xs font-semibold text-white shadow-sm shadow-pink-200 transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {exportingPdf ? 'Exporting...' : 'Download Chat PDF'}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadChatHtml}
+                disabled={messages.length === 0}
+                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-pink-200 bg-white/90 px-3 py-2 text-xs font-semibold text-pink-700 shadow-xs transition hover:bg-pink-50 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Download Chat Page
+              </button>
+            </div>
           </div>
         </article>
 
@@ -351,9 +456,7 @@ export function ChatBoxes({
                     </button>
                   </div>
                   <div className="mt-1.5 flex items-center justify-between text-[11px] text-pink-600/80">
-                    <span>
-                      {msg.mood} Supi
-                    </span>
+                    <span>{msg.mood} Supi</span>
                     <span>
                       {formatDayLabel(msg.created_at)} · {formatTime(msg.created_at)}
                     </span>

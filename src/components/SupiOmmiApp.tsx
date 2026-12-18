@@ -521,6 +521,7 @@ export function SupiOmmiApp({
               messages={messages}
               onSendMessage={handleSendMessage}
               onDeleteMessage={handleDeleteMessage}
+              onNotify={notify}
             />
 
             {/* Relationship Petition Section */}

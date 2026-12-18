@@ -9,7 +9,7 @@ A private, romantic couple website built with **Next.js (App Router)**, **Tailwi
 - **Private Love Gate**: Passcode-protected room with `HttpOnly` HMAC-signed session cookies so strangers cannot view or edit your space.
 - **Three Side-by-Side Chat Boxes**:
   - **OMMI'S CORNER 💙** — Ommi's compose box & sent message bubbles.
-  - **OUR LITTLE CONVERSATION 💗** — Shared chronological timeline (Ommi on the left, Supi on the right) that updates automatically in real time.
+  - **OUR LITTLE CONVERSATION 💗** — Shared chronological timeline (Ommi on the left, Supi on the right) with date dividers that grows continuously and updates automatically in real time, plus **Download Chat PDF** and **Download Chat Page** for exporting the complete middle conversation from start to end.
   - **SUPI'S CORNER 🌸** — Supi's compose box & sent message bubbles.
 - **OUR RELATIONSHIP PETITIONS 🌷💌**:
   - Add, edit, and delete numbered relationship wishes with cute emojis inside a document-style agreement card.

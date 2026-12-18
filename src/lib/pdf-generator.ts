@@ -1,153 +1,10 @@
 import { jsPDF } from 'jspdf';
 import type { Petition } from '@/types';
-
-const emojiCache = new Map<string, string>();
-
-/**
- * Renders a Unicode emoji onto a transparent offscreen canvas so jsPDF
- * can embed it crisply inline alongside standard PDF vector typography.
- */
-function renderEmojiPng(emoji: string): string | null {
-  if (typeof document === 'undefined') return null;
-  const cached = emojiCache.get(emoji);
-  if (cached) return cached;
-
-  const canvas = document.createElement('canvas');
-  const size = 64;
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  ctx.clearRect(0, 0, size, size);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font =
-    '48px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
-  ctx.fillText(emoji, size / 2, size / 2 + 2);
-
-  const dataUrl = canvas.toDataURL('image/png');
-  emojiCache.set(emoji, dataUrl);
-  return dataUrl;
-}
-
-const EMOJI_SEGMENT_RE =
-  /(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/gu;
-
-interface TextToken {
-  kind: 'text' | 'emoji';
-  value: string;
-}
-
-function tokenizeWithEmojis(input: string): TextToken[] {
-  const tokens: TextToken[] = [];
-  let lastIndex = 0;
-
-  for (const match of input.matchAll(EMOJI_SEGMENT_RE)) {
-    const idx = match.index ?? 0;
-    if (idx > lastIndex) {
-      tokens.push({ kind: 'text', value: input.slice(lastIndex, idx) });
-    }
-    tokens.push({ kind: 'emoji', value: match[0] });
-    lastIndex = idx + match[0].length;
-  }
-
-  if (lastIndex < input.length) {
-    tokens.push({ kind: 'text', value: input.slice(lastIndex) });
-  }
-
-  return tokens;
-}
-
-function measureTokensWidth(
-  doc: jsPDF,
-  tokens: TextToken[],
-  emojiSizeMm: number
-): number {
-  let width = 0;
-  for (const token of tokens) {
-    if (token.kind === 'text') {
-      width += doc.getTextWidth(token.value);
-    } else {
-      width += emojiSizeMm + 0.8;
-    }
-  }
-  return width;
-}
-
-/**
- * Wraps text with emojis into lines that fit maxWidthMm, returning line token arrays.
- */
-function wrapRichText(
-  doc: jsPDF,
-  text: string,
-  maxWidthMm: number,
-  emojiSizeMm: number
-): TextToken[][] {
-  const words = text.split(/(\s+)/);
-  const lines: TextToken[][] = [];
-  let currentLine: TextToken[] = [];
-  let currentWidth = 0;
-
-  for (const chunk of words) {
-    if (!chunk) continue;
-    const chunkTokens = tokenizeWithEmojis(chunk);
-    const chunkWidth = measureTokensWidth(doc, chunkTokens, emojiSizeMm);
-
-    if (
-      currentLine.length > 0 &&
-      currentWidth + chunkWidth > maxWidthMm &&
-      chunk.trim() !== ''
-    ) {
-      lines.push(currentLine);
-      currentLine = chunkTokens;
-      currentWidth = chunkWidth;
-    } else {
-      currentLine.push(...chunkTokens);
-      currentWidth += chunkWidth;
-    }
-  }
-
-  if (currentLine.length > 0) {
-    lines.push(currentLine);
-  }
-
-  return lines.length > 0 ? lines : [[{ kind: 'text', value: '' }]];
-}
-
-function drawRichLine(
-  doc: jsPDF,
-  tokens: TextToken[],
-  x: number,
-  y: number,
-  emojiSizeMm: number,
-  align: 'left' | 'center' = 'left'
-): void {
-  const totalWidth = measureTokensWidth(doc, tokens, emojiSizeMm);
-  let cursorX = align === 'center' ? x - totalWidth / 2 : x;
-
-  for (const token of tokens) {
-    if (token.kind === 'text') {
-      if (token.value.length > 0) {
-        doc.text(token.value, cursorX, y);
-        cursorX += doc.getTextWidth(token.value);
-      }
-    } else {
-      const png = renderEmojiPng(token.value);
-      if (png) {
-        doc.addImage(
-          png,
-          'PNG',
-          cursorX,
-          y - emojiSizeMm * 0.78,
-          emojiSizeMm,
-          emojiSizeMm
-        );
-      }
-      cursorX += emojiSizeMm + 0.8;
-    }
-  }
-}
+import {
+  drawRichLine,
+  tokenizeWithEmojis,
+  wrapRichText,
+} from './pdf-rich-text';
 
 export function generateRelationshipPetitionPdf(petitions: Petition[]): void {
   if (!petitions.length) {
@@ -167,11 +24,9 @@ export function generateRelationshipPetitionPdf(petitions: Petition[]): void {
   const bottomLimit = pageHeight - 24;
 
   const drawPageFrame = (pageNum: number) => {
-    // Clean white background
     doc.setFillColor(255, 255, 255);
     doc.rect(0, 0, pageWidth, pageHeight, 'F');
 
-    // Subtle double official border in soft rose-taupe
     doc.setDrawColor(232, 195, 212);
     doc.setLineWidth(0.5);
     doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
@@ -193,7 +48,6 @@ export function generateRelationshipPetitionPdf(petitions: Petition[]): void {
   let currentPage = 1;
   drawPageFrame(currentPage);
 
-  // Header
   let cursorY = 28;
   doc.setFont('times', 'bold');
   doc.setFontSize(24);
@@ -213,7 +67,6 @@ export function generateRelationshipPetitionPdf(petitions: Petition[]): void {
   doc.setLineWidth(0.45);
   doc.line(marginX + 20, cursorY, pageWidth - marginX - 20, cursorY);
 
-  // Metadata block
   cursorY += 10;
   const formattedDate = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
@@ -234,7 +87,6 @@ export function generateRelationshipPetitionPdf(petitions: Petition[]): void {
     cursorY
   );
 
-  // Section heading
   cursorY += 12;
   doc.setFont('times', 'bold');
   doc.setFontSize(12.5);
@@ -248,7 +100,6 @@ export function generateRelationshipPetitionPdf(petitions: Petition[]): void {
 
   cursorY += 8;
 
-  // Numbered list of petitions
   doc.setFont('times', 'normal');
   doc.setFontSize(11.5);
   doc.setTextColor(40, 32, 38);
@@ -302,7 +153,6 @@ export function generateRelationshipPetitionPdf(petitions: Petition[]): void {
     cursorY += blockHeight;
   });
 
-  // Signature block kept together at the end
   const signatureBlockHeight = 52;
   if (cursorY + signatureBlockHeight > pageHeight - 20) {
     doc.addPage();
@@ -313,7 +163,6 @@ export function generateRelationshipPetitionPdf(petitions: Petition[]): void {
     cursorY = Math.max(cursorY + 12, pageHeight - 72);
   }
 
-  // Divider above signatures
   doc.setDrawColor(225, 175, 200);
   doc.setLineWidth(0.35);
   doc.line(marginX, cursorY, pageWidth - marginX, cursorY);
@@ -323,7 +172,6 @@ export function generateRelationshipPetitionPdf(petitions: Petition[]): void {
   const leftBoxX = marginX;
   const rightBoxX = marginX + boxWidth + 12;
 
-  // Two side-by-side signature boxes
   doc.setDrawColor(232, 195, 212);
   doc.setFillColor(255, 251, 253);
   doc.roundedRect(leftBoxX, cursorY, boxWidth, 24, 2, 2, 'FD');
@@ -349,7 +197,6 @@ export function generateRelationshipPetitionPdf(petitions: Petition[]): void {
     align: 'center',
   });
 
-  // Closing line below signatures
   cursorY += 34;
   doc.setFont('times', 'italic');
   doc.setFontSize(11.5);
@@ -359,7 +206,6 @@ export function generateRelationshipPetitionPdf(petitions: Petition[]): void {
   );
   drawRichLine(doc, closingTokens, pageWidth / 2, cursorY, 4.2, 'center');
 
-  // Add subtle page footer numbers across all pages
   const totalPages = doc.getNumberOfPages();
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p);
